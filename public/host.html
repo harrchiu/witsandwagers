@@ -21,32 +21,13 @@
 
   <footer>
     <ul id="players"></ul>
-    <form id="answer-form" hidden>
-      <input id="late-answer" placeholder="Correct answer" aria-label="Correct answer" inputmode="decimal" autocomplete="off">
-      <button class="primary">Reveal answer</button>
-      <span id="late-error" class="error" role="alert"></span>
-    </form>
-    <div id="controls"></div>
-    <div id="bet-time" hidden>
-      <span>Betting time</span>
-      <button data-step="-5" aria-label="5 seconds less">−5</button>
-      <b id="bet-seconds"></b>
-      <button data-step="5" aria-label="5 seconds more">+5</button>
-    </div>
-    <details id="custom" hidden>
-      <summary>Ask your own question</summary>
-      <form id="custom-form">
-        <input id="custom-question" placeholder="Question" aria-label="Question" maxlength="300" autocomplete="off" required>
-        <input id="custom-answer" class="masked" placeholder="Answer (hidden)" aria-label="Answer" inputmode="decimal" autocomplete="off">
-        <button value="now">Ask with this answer</button>
-        <button value="later">Ask, answer later</button>
-        <span id="custom-error" class="error" role="alert"></span>
-      </form>
-    </details>
+    <p id="phone-hint" hidden>Tap ☆ next to a name to run the game from that phone.</p>
+    <div id="host-controls"></div>
   </footer>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="common.js"></script>
+  <script src="controls.js"></script>
   <script src="host.js"></script>
 </body>
 </html>

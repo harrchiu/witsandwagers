@@ -113,6 +113,9 @@ function everyoneGuessed() {
   return [...players.values()].every((p) => !p.sockets.size || p.id in game.guesses);
 }
 
+// Only the laptop's host screen can do these; host phones can do the rest.
+const laptopOnly = ["toggleHost", "kick"];
+
 const hostActions = {
   // Starts the game or the next round. With no custom question, draws one.
   // A custom question with a null answer gets its answer at reveal.
@@ -166,6 +169,11 @@ const hostActions = {
     clearRound();
     setPhase("lobby");
   },
+  // Lets a player run the game from their own phone while still playing.
+  toggleHost(id) {
+    for (const p of players.values()) if (p.id === id) p.host = !p.host;
+    broadcast();
+  },
   kick(id) {
     for (const [key, p] of players) {
       if (p.id !== id) continue;
@@ -200,6 +208,7 @@ function publicState() {
       id: p.id,
       name: p.name,
       color: p.color,
+      host: p.host,
       score: p.score,
       online: p.sockets.size > 0,
       guessed: p.id in game.guesses,
@@ -256,11 +265,16 @@ io.on("connection", (socket) => {
       players.delete(oldKey);
       players.set(key, old);
     } else {
-      players.set(key, { id: nextPlayerId++, name, color: pickColor(), score: 0, sockets: new Set() });
+      players.set(key, { id: nextPlayerId++, name, color: pickColor(), host: false, score: 0, sockets: new Set() });
     }
     me().sockets.add(socket.id);
     reply(null);
     broadcast();
+  });
+
+  socket.on("host", (action, data) => {
+    if (!me()?.host || laptopOnly.includes(action)) return;
+    if (Object.hasOwn(hostActions, action)) hostActions[action](data);
   });
 
   socket.on("guess", (value) => {

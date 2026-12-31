@@ -119,6 +119,14 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .slot-row .value { flex: 1; min-width: 0; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
 .slot-row small { display: block; font-size: .8rem; font-weight: 400; }
 
+#host-panel { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+#host-panel h2 { margin: 0 0 12px; font-size: 1rem; }
+#host-panel #controls, #host-panel #answer-form, #host-panel #custom form { display: grid; }
+#host-panel form input { max-width: none; font-size: 1.1rem; }
+
+/* ---------- Host controls (big screen and host phones) ---------- */
+#host-controls { display: grid; gap: 14px; }
+
 /* ---------- Big screen ---------- */
 .host { font-size: 22px; }
 .host #join-url { opacity: .85; }
@@ -171,6 +179,8 @@ footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--fe
 #players em { font-style: normal; font-weight: 700; }
 #players .up { color: var(--gold); }
 #players .down { color: #ff9d94; }
+#players .star[aria-pressed="true"] { color: var(--gold); opacity: 1; }
+#phone-hint { font-size: .8em; text-align: center; opacity: .85; }
 #players button { min-height: 32px; padding: 0 8px; border: 0; background: none; opacity: .6; }
 #controls { display: flex; justify-content: center; gap: 12px; }
 #bet-time { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .8em; }

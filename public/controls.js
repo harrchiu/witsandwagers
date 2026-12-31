@@ -1,0 +1,85 @@
+// Host controls, shared by the big screen and any phone made host.
+// Uses the page's `socket` and `state`.
+$("host-controls").innerHTML = `
+  <form id="answer-form" hidden>
+    <input id="late-answer" placeholder="Correct answer" aria-label="Correct answer" inputmode="decimal" autocomplete="off">
+    <button class="primary">Reveal answer</button>
+    <span id="late-error" class="error" role="alert"></span>
+  </form>
+  <div id="controls"></div>
+  <div id="bet-time" hidden>
+    <span>Betting time</span>
+    <button data-step="-5" aria-label="5 seconds less">−5</button>
+    <b id="bet-seconds"></b>
+    <button data-step="5" aria-label="5 seconds more">+5</button>
+  </div>
+  <details id="custom" hidden>
+    <summary>Ask your own question</summary>
+    <form id="custom-form">
+      <input id="custom-question" placeholder="Question" aria-label="Question" maxlength="300" autocomplete="off" required>
+      <input id="custom-answer" class="masked" placeholder="Answer (hidden)" aria-label="Answer" inputmode="decimal" autocomplete="off">
+      <button value="now">Ask with this answer</button>
+      <button value="later">Ask, answer later</button>
+      <span id="custom-error" class="error" role="alert"></span>
+    </form>
+  </details>
+`;
+
+function renderControls() {
+  const { phase, round, rounds, players } = state;
+  setHTML($("controls"), buttons().map(([action, label, primary]) =>
+    `<button data-action="${action}" class="${primary ? "primary" : ""}">${label}</button>`).join(""));
+  const askAnswer = phase === "closed" && state.needsAnswer;
+  if (askAnswer && $("answer-form").hidden) {
+    $("answer-form").reset();
+    $("late-error").textContent = "";
+    $("answer-form").hidden = false;
+    if (document.body.classList.contains("host")) $("late-answer").focus();
+  }
+  $("answer-form").hidden = !askAnswer;
+  $("bet-time").hidden = !["lobby", "guess", "guesses", "results"].includes(phase);
+  $("bet-seconds").textContent = `${state.betSeconds}s`;
+  $("custom").hidden = !(players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
+}
+
+function buttons() {
+  const { phase, players, slots, round, rounds } = state;
+  switch (phase) {
+    case "lobby": return players.length ? [["next", "Start game", true]] : [];
+    case "guess": return [["endGuessing", "Stop guessing", true], ["skip", "Different question"]];
+    case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", "Different question", true]];
+    case "bet": return [["endBetting", "Close bets", true]];
+    case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
+    case "results": return round < rounds ? [["next", "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
+    case "final": return [["newGame", "Play again", true]];
+  }
+}
+
+$("controls").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-action]");
+  if (button) socket.emit("host", button.dataset.action);
+});
+
+$("bet-time").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-step]");
+  if (button) socket.emit("host", "setBetSeconds", state.betSeconds + Number(button.dataset.step));
+});
+
+$("answer-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const answer = parseNumber($("late-answer").value);
+  $("late-error").textContent = answer === null ? "Enter a number." : "";
+  if (answer !== null) socket.emit("host", "reveal", answer);
+});
+
+$("custom-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const later = e.submitter?.value === "later";
+  const answer = later ? null : parseNumber($("custom-answer").value);
+  const missing = !later && answer === null;
+  $("custom-error").textContent = missing ? "Enter a number, or choose “Ask, answer later”." : "";
+  if (missing) return;
+  socket.emit("host", "next", { question: $("custom-question").value, answer });
+  e.target.reset();
+  $("custom").open = false;
+});

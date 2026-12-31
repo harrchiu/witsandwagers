@@ -29,32 +29,8 @@ function render() {
 
   setHTML($("stage"), stageHTML());
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
-  setHTML($("controls"), buttons().map(([action, label, primary]) =>
-    `<button data-action="${action}" class="${primary ? "primary" : ""}">${label}</button>`).join(""));
-  const askAnswer = phase === "closed" && state.needsAnswer;
-  if (askAnswer && $("answer-form").hidden) {
-    $("answer-form").reset();
-    $("late-error").textContent = "";
-    $("answer-form").hidden = false;
-    $("late-answer").focus();
-  }
-  $("answer-form").hidden = !askAnswer;
-  $("bet-time").hidden = !["lobby", "guess", "guesses", "results"].includes(phase);
-  $("bet-seconds").textContent = `${state.betSeconds}s`;
-  $("custom").hidden = !(players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
-}
-
-function buttons() {
-  const { phase, players, slots, round, rounds } = state;
-  switch (phase) {
-    case "lobby": return players.length ? [["next", "Start game", true]] : [];
-    case "guess": return [["endGuessing", "Stop guessing", true], ["skip", "Different question"]];
-    case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", "Different question", true]];
-    case "bet": return [["endBetting", "Close bets", true]];
-    case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
-    case "results": return round < rounds ? [["next", "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
-    case "final": return [["newGame", "Play again", true]];
-  }
+  $("phone-hint").hidden = !(phase === "lobby" && players.length && !players.some((p) => p.host));
+  renderControls();
 }
 
 function playerHTML(p) {
@@ -64,6 +40,8 @@ function playerHTML(p) {
     <span class="tag color-${p.color}">${ready ? "✓ " : ""}${esc(p.name)}</span>
     <b>${p.score}</b>
     ${delta ? `<em class="${delta > 0 ? "up" : "down"}">${signed(delta)}</em>` : ""}
+    <button data-host="${p.id}" class="star" aria-pressed="${p.host}" title="${p.host ? "Stop hosting from this phone" : "Host from this phone"}"
+      aria-label="${p.host ? `Stop ${esc(p.name)} hosting` : `Make ${esc(p.name)} a host`}">${p.host ? "★" : "☆"}</button>
     <button data-kick="${p.id}" title="Remove player" aria-label="Remove ${esc(p.name)}">×</button>
   </li>`;
 }
@@ -115,38 +93,11 @@ $("stage").addEventListener("click", (e) => {
   render();
 });
 
-$("controls").addEventListener("click", (e) => {
-  const button = e.target.closest("[data-action]");
-  if (button) socket.emit("host", button.dataset.action);
-});
-
-$("bet-time").addEventListener("click", (e) => {
-  const button = e.target.closest("[data-step]");
-  if (button) socket.emit("host", "setBetSeconds", state.betSeconds + Number(button.dataset.step));
-});
-
 $("players").addEventListener("click", (e) => {
+  const star = e.target.closest("[data-host]");
+  if (star) return socket.emit("host", "toggleHost", Number(star.dataset.host));
   const button = e.target.closest("[data-kick]");
   if (!button) return;
   const player = state.players.find((p) => p.id === Number(button.dataset.kick));
   if (player && confirm(`Remove ${player.name} and their score?`)) socket.emit("host", "kick", player.id);
-});
-
-$("answer-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const answer = parseNumber($("late-answer").value);
-  $("late-error").textContent = answer === null ? "Enter a number." : "";
-  if (answer !== null) socket.emit("host", "reveal", answer);
-});
-
-$("custom-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const later = e.submitter?.value === "later";
-  const answer = later ? null : parseNumber($("custom-answer").value);
-  const missing = !later && answer === null;
-  $("custom-error").textContent = missing ? "Enter a number, or choose “Ask, answer later”." : "";
-  if (missing) return;
-  socket.emit("host", "next", { question: $("custom-question").value, answer });
-  e.target.reset();
-  $("custom").open = false;
 });

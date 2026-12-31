@@ -60,7 +60,7 @@ function render() {
 
   let html = "";
   if (phase === "lobby") {
-    html = `<h1>You're in!</h1><p>Watch the big screen. The host will start the game.</p>`;
+    html = `<h1>You're in!</h1><p>${player.host ? "Start the game when everyone has joined." : "Watch the big screen. The host will start the game."}</p>`;
   } else if (phase === "guess" && !editingGuess) {
     html = `<p>Your guess</p><p class="big">${formatNumber(you.guess, question)}</p>
       <button data-change>Change it</button>`;
@@ -78,6 +78,9 @@ function render() {
       <p class="big">${chips(player.score)}</p>`;
   }
   setHTML($("message"), html);
+
+  $("host-panel").hidden = !player.host;
+  if (player.host) renderControls();
 }
 
 function slotLabel(index) {

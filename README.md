@@ -12,6 +12,11 @@ One laptop runs the game. Everyone else joins from a phone browser on the same W
 
 If the laptop asks whether Node.js may accept incoming connections, allow it.
 
+## Host from a phone
+
+The laptop still has to run the game, but it can sit by the TV. Join on your phone, then click the ☆
+next to your name on the host screen. Host controls appear on your phone and you can still play.
+
 ## Rules used
 
 - 7 questions, 30 seconds to guess, 20 seconds to bet. Guessing ends early once everyone has guessed.
