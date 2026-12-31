@@ -28,6 +28,8 @@ function render() {
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
   setHTML($("controls"), buttons().map(([action, label, primary]) =>
     `<button data-action="${action}" class="${primary ? "primary" : ""}">${label}</button>`).join(""));
+  $("bet-time").hidden = !["lobby", "guess", "guesses", "results"].includes(phase);
+  $("bet-seconds").textContent = `${state.betSeconds}s`;
   $("custom").hidden = !(players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
 }
 
@@ -46,9 +48,9 @@ function buttons() {
 
 function playerHTML(p) {
   const delta = state.results?.scores[p.id]?.delta;
-  const waiting = ["guess", "bet"].includes(state.phase);
-  return `<li class="${p.online ? "" : "offline"} ${waiting && p.ready ? "ready" : ""}">
-    <span>${waiting && p.ready ? "✓ " : ""}${esc(p.name)}</span>
+  const ready = state.phase === "guess" && p.guessed;
+  return `<li class="${p.online ? "" : "offline"} ${ready ? "ready" : ""}">
+    <span>${ready ? "✓ " : ""}${esc(p.name)}</span>
     <b>${p.score}</b>
     ${delta ? `<em class="${delta > 0 ? "up" : "down"}">${signed(delta)}</em>` : ""}
     <button data-kick="${p.id}" title="Remove player" aria-label="Remove ${esc(p.name)}">×</button>
@@ -64,7 +66,7 @@ function stageHTML() {
       <p>${players.length ? `${players.length} joined` : "Waiting for players…"}</p></div></div>`;
   }
   if (phase === "guess") {
-    return `<p class="status">${players.filter((p) => p.ready).length} of ${players.length} guesses in</p>
+    return `<p class="status">${players.filter((p) => p.guessed).length} of ${players.length} guesses in</p>
       <p>Closest without going over wins.</p>`;
   }
   if (phase === "final") {
@@ -96,6 +98,11 @@ function stageHTML() {
 $("controls").addEventListener("click", (e) => {
   const button = e.target.closest("[data-action]");
   if (button) socket.emit("host", button.dataset.action);
+});
+
+$("bet-time").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-step]");
+  if (button) socket.emit("host", "setBetSeconds", state.betSeconds + Number(button.dataset.step));
 });
 
 $("players").addEventListener("click", (e) => {

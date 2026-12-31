@@ -14,7 +14,8 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 
 ## Rules used
 
-- 7 questions, 30 seconds to guess, 30 seconds to bet. A phase ends early once everyone is done.
+- 7 questions, 30 seconds to guess, 20 seconds to bet. Guessing ends early once everyone has guessed.
+- Bets show live on the TV and can be changed until time runs out or the host closes them.
 - Closest guess without going over wins. Everyone who wrote it gets 3 chips.
 - Payouts are 2:1 in the middle, rising to 5:1 at the edges. "All guesses too high" pays 6:1.
 - With an even number of different guesses, the 2:1 slot stays empty.
@@ -24,7 +25,8 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 ## Change things
 
 - Questions: edit `questions.json`, or use "Ask your own question" on the host screen.
-- Settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS`, `PORT`, `HOST_IP`.
+- Betting time: use −5 / +5 on the host screen, any time bets are not open.
+- Other settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS` (starting value), `PORT`, `HOST_IP`.
   On macOS or Linux: `GUESS_SECONDS=45 npm start`.
 
 ## Phones can't connect?

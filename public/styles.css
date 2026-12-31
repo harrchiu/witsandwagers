@@ -159,6 +159,8 @@ footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--fe
 #players .down { color: #ff9d94; }
 #players button { min-height: 32px; padding: 0 8px; border: 0; background: none; opacity: .6; }
 #controls { display: flex; justify-content: center; gap: 12px; }
+#bet-time { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .8em; }
+#bet-seconds { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
 #custom { font-size: .8em; text-align: center; }
 #custom summary { cursor: pointer; }
 #custom form { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }

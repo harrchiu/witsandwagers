@@ -11,7 +11,6 @@ const questions = require("./questions.json");
 const PORT = Number(process.env.PORT) || 3000;
 const ROUNDS = Number(process.env.ROUNDS) || 7;
 const GUESS_SECONDS = Number(process.env.GUESS_SECONDS) || 30;
-const BET_SECONDS = Number(process.env.BET_SECONDS) || 30;
 const GRACE_MS = 700; // lets last-instant submissions arrive over Wi-Fi
 
 const hostToken = crypto.randomBytes(8).toString("hex");
@@ -30,7 +29,7 @@ const players = new Map();
 let nextPlayerId = 1;
 
 // Phases: lobby -> guess -> guesses -> bet -> closed -> results -> (guess | final)
-const game = { phase: "lobby", round: 0 };
+const game = { phase: "lobby", round: 0, betSeconds: Number(process.env.BET_SECONDS) || 20 };
 clearRound();
 
 let timer = null;
@@ -43,7 +42,6 @@ function clearRound() {
     guesses: {}, // player id -> number
     slots: [],
     bets: {}, // player id -> [{ slot, extra }]
-    done: new Set(), // player ids finished betting
     results: null,
     endsAt: null,
   });
@@ -103,9 +101,8 @@ function reveal() {
   setPhase("results");
 }
 
-function everyoneHas(check) {
-  const active = [...players.values()].filter((p) => p.sockets.size);
-  return active.length > 0 && active.every((p) => check(p.id));
+function everyoneGuessed() {
+  return [...players.values()].every((p) => !p.sockets.size || p.id in game.guesses);
 }
 
 const hostActions = {
@@ -130,7 +127,13 @@ const hostActions = {
     if (game.phase === "guess") endGuessing();
   },
   startBetting() {
-    if (game.phase === "guesses" && game.slots.length > 1) setPhase("bet", BET_SECONDS, endBetting);
+    if (game.phase === "guesses" && game.slots.length > 1) setPhase("bet", game.betSeconds, endBetting);
+  },
+  // Applies from the next time betting opens.
+  setBetSeconds(seconds) {
+    if (!Number.isInteger(seconds) || seconds < 5 || seconds > 300) return;
+    game.betSeconds = seconds;
+    broadcast();
   },
   endBetting() {
     if (game.phase === "bet") endBetting();
@@ -154,7 +157,6 @@ const hostActions = {
       players.delete(key);
       delete game.guesses[id];
       delete game.bets[id];
-      game.done.delete(id);
     }
     broadcast();
   },
@@ -169,6 +171,7 @@ function publicState() {
     phase: game.phase,
     round: game.round,
     rounds: ROUNDS,
+    betSeconds: game.betSeconds,
     question: game.question,
     msLeft: game.endsAt ? Math.max(0, game.endsAt - Date.now()) : null,
     slots: game.slots.map((slot) => ({
@@ -182,7 +185,7 @@ function publicState() {
       name: p.name,
       score: p.score,
       online: p.sockets.size > 0,
-      ready: game.phase === "guess" ? p.id in game.guesses : game.done.has(p.id),
+      guessed: p.id in game.guesses,
       bets: game.bets[p.id] || [],
     })),
     results: game.results,
@@ -246,19 +249,16 @@ io.on("connection", (socket) => {
   socket.on("guess", (value) => {
     if (game.phase !== "guess" || !me() || !Number.isFinite(value)) return;
     game.guesses[me().id] = value;
-    if (everyoneHas((id) => id in game.guesses)) endGuessing();
+    if (everyoneGuessed()) endGuessing();
     else broadcast();
   });
 
-  socket.on("bets", (bets, done) => {
+  // Bets can change freely until time runs out or the host closes them.
+  socket.on("bets", (bets) => {
     if (game.phase !== "bet" || !me()) return;
     if (!validBets(bets, game.slots.length, me().score)) return;
-    const { id } = me();
-    game.bets[id] = bets.map(({ slot, extra }) => ({ slot, extra }));
-    if (done) game.done.add(id);
-    else game.done.delete(id);
-    if (everyoneHas((pid) => game.done.has(pid))) endBetting();
-    else broadcast();
+    game.bets[me().id] = bets.map(({ slot, extra }) => ({ slot, extra }));
+    broadcast();
   });
 
   socket.on("disconnect", () => {

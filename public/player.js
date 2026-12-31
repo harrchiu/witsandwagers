@@ -11,7 +11,6 @@ let phaseKey = null;
 let editingGuess = true;
 let bets = [null, null]; // one entry per betting chip: { slot, extra } or null
 let selected = 0;
-let done = false;
 
 $("name").value = localStorage.getItem("name") || "";
 socket.on("connect", () => ($("offline").hidden = true));
@@ -39,7 +38,6 @@ function enterPhase() {
   if (state.phase === "bet" && me()) {
     bets = [me().bets[0] || null, me().bets[1] || null];
     selected = bets[0] && !bets[1] ? 1 : 0;
-    done = me().ready;
   }
   window.scrollTo(0, 0);
 }
@@ -137,14 +135,10 @@ function renderBetting(player) {
       <span class="value">${slotLabel(i)}<small>${esc(slot.by.join(", "))}</small></span>
       <span>${bets.map((b, c) => (b?.slot === i ? `<span class="chip c${c}">${c + 1}</span>` : "")).join("")}</span>
     </button>`).join(""));
-
-  $("done").textContent = done ? "Waiting for others (you can still change)" : "Done betting";
-  $("done").disabled = done;
 }
 
-function sendBets(isDone) {
-  done = isDone;
-  socket.emit("bets", bets.filter(Boolean), done);
+function sendBets() {
+  socket.emit("bets", bets.filter(Boolean));
   render();
 }
 
@@ -153,7 +147,7 @@ $("slots").addEventListener("click", (e) => {
   if (!button) return;
   bets[selected] = { slot: Number(button.dataset.slot), extra: bets[selected]?.extra || 0 };
   if (!bets[1 - selected]) selected = 1 - selected;
-  sendBets(false);
+  sendBets();
 });
 
 $("my-chips").addEventListener("click", (e) => {
@@ -168,10 +162,8 @@ $("my-chips").addEventListener("click", (e) => {
   const max = bets[i].extra + me().score - extraTotal();
   const want = button.dataset.add === "all" ? max : bets[i].extra + Number(button.dataset.add);
   bets[i] = { ...bets[i], extra: Math.min(max, Math.max(0, want)) };
-  sendBets(false);
+  sendBets();
 });
-
-$("done").addEventListener("click", () => sendBets(true));
 
 // ---------- Joining and guessing ----------
 
