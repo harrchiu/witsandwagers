@@ -17,6 +17,18 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 The laptop still has to run the game, but it can sit by the TV. Join on your phone, then click the ☆
 next to your name on the host screen. Host controls appear on your phone and you can still play.
 
+## Shapes mode
+
+Pick "Shapes" next to "Start game". After a 3-2-1 countdown, colored shapes flash up on the big screen
+for 3 seconds. Then everyone guesses how many there were of the one pictured (stripes mean any color), or
+how many shapes were a certain color. There are 10 rounds, growing from about 12 shapes
+to about 30. Betting and scoring work the same.
+
+## Hidden bets
+
+Tick "Hide bets on the big screen for the last 10 seconds" in the lobby to stop last-second copying. Off by
+default. The bets appear again when betting closes.
+
 ## Rules used
 
 - 7 questions, 30 seconds to guess, 30 seconds to bet. Guessing ends early once everyone has guessed.

@@ -62,6 +62,14 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 /* Bold digits are about 0.66em wide, so this is the largest size that fits. */
 .fit { display: block; container-type: inline-size; }
 .fit > span { font-size: min(1em, calc(100cqi / (var(--length) * 0.66))); white-space: nowrap; }
+/* Shapes mode: the pictured thing to count, on a light tile so every color shows. */
+.nowrap { white-space: nowrap; }
+.ask { display: inline-block; padding: .12em; border-radius: .2em; background: var(--card); vertical-align: middle; }
+.ask.word { padding: .05em .3em; line-height: 1.2; font-weight: 800; }
+.ask.word.yellow { -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill; } /* readable on cream */
+.countdown { font-size: 7em; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.player .countdown { text-align: center; }
+.ask svg { display: block; width: 1.4em; height: 1.4em; }
 .odds { color: var(--red); font-weight: 700; }
 
 /* One color per player, used for their name and their bets. */
@@ -140,8 +148,14 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 #host-controls { display: grid; gap: 14px; }
 
 /* Shared pieces of the controls */
+#mode { display: flex; justify-content: center; gap: 0; }
+#mode button { flex: 1; border-radius: .4em 0 0 .4em; }
+#mode button + button { border-left: 0; border-radius: 0 .4em .4em 0; }
+#mode button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 700; }
 #controls { display: flex; justify-content: center; gap: 12px; }
 #bet-time { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .8em; }
+#hide-bets { display: flex; align-items: center; justify-content: center; gap: .5em; font-size: .8em; cursor: pointer; }
+#hide-bets input { width: 1.2em; height: 1.2em; margin: 0; padding: 0; accent-color: var(--gold); }
 #bet-seconds { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
 #custom { font-size: .8em; text-align: center; }
 #custom summary { cursor: pointer; }
@@ -183,6 +197,9 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .status strong { color: var(--gold); }
 .status.answer { margin-bottom: .3em; font-size: calc(var(--question) * .7); line-height: 1.15; }
 .status.answer strong { font-size: 1.4em; }
+.showing #question { display: none; }
+.showing #stage { position: relative; flex: 1; }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: .5rem; background: var(--card); }
 .join-panel { display: flex; align-items: center; justify-content: center; gap: 1.6em; text-align: left; font-size: var(--page); }
 .join-panel > div { max-width: 26em; }
 .join-panel button { margin-top: .8em; font-size: .75em; }

@@ -17,15 +17,23 @@ socket.on("state", (next) => {
   state = next;
   syncTimer(state.msLeft);
   render();
+  clearTimeout(hideTimer);
+  if (state.phase === "bet" && state.hideBets) hideTimer = setTimeout(render, state.msLeft - HIDE_BETS_MS);
 });
+
+// Bets come back when betting closes, or if the host adds time.
+const HIDE_BETS_MS = 10000;
+let hideTimer = null;
+const betsHidden = () => state.phase === "bet" && state.hideBets && timerEnd - Date.now() <= HIDE_BETS_MS;
 socket.on("disconnect", () => ($("round").textContent = "Server disconnected"));
 
 function render() {
   const { phase, round, rounds, players } = state;
-  $("round").textContent = round ? `Question ${round} of ${rounds}` : "Wits & Wagers";
+  $("round").textContent = round ? `${state.mode === "shapes" ? "Round" : "Question"} ${round} of ${rounds}` : "Wits & Wagers";
   const join = joinOptions[joinChoice];
   $("join-url").textContent = phase !== "lobby" && join ? `Join: ${join.url.replace("http://", "")}` : "";
-  $("question").textContent = phase === "lobby" ? "Join on your phone" : phase === "final" ? "Final scores" : state.question;
+  setHTML($("question"), { lobby: "Join on your phone", ready: "Get ready", final: "Final scores" }[phase] ?? questionHTML());
+  document.body.classList.toggle("showing", phase === "show");
 
   $("status").textContent = statusText();
 
@@ -94,7 +102,7 @@ function statusText() {
   if (state.slots.length < 2) return "";
   return {
     guesses: "Talk it over, then bet on the best guess",
-    bet: "Place your bets",
+    bet: betsHidden() ? "Place your bets. They're hidden until time's up." : "Place your bets",
     closed: state.needsAnswer ? "Bets are closed. Look up the answer and enter it below." : "Bets are closed",
   }[state.phase] || "";
 }
@@ -124,6 +132,8 @@ function stageHTML() {
       <p>${players.length ? `${players.length} joined` : "Waiting for players…"}</p>
       ${joinOptions.length > 1 ? `<button data-next-address>Page won't load? Try another address (${joinChoice + 1} of ${joinOptions.length})</button>` : ""}</div></div>`;
   }
+  if (phase === "ready") return `<p class="countdown">3</p>`;
+  if (phase === "show") return state.scene ? sceneHTML(state.scene) : "";
   if (phase === "guess") {
     return `<p class="status">${players.filter((p) => p.guessed).length} of ${players.length} guesses in</p>
       <p>Closest without going over wins.</p>`;
@@ -141,7 +151,7 @@ function stageHTML() {
     : "";
   const answer = results ? `<p class="status answer">Answer: <strong>${formatNumber(results.answer, question)}</strong></p>` : "";
   return `${answer}<div class="mat">${arrow}${slots.map((slot, i) => {
-    const bets = players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
+    const bets = betsHidden() ? [] : players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
       `<li class="color-${p.color}">${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));
     const outcome = results ? (results.winner === i ? "winner" : "loser") : "";
     return `<section class="slot ${outcome}">

@@ -6,11 +6,17 @@ const path = require("path");
 const QRCode = require("qrcode");
 const { Server } = require("socket.io");
 const { buildSlots, winningSlot, validBets, scorePlayer } = require("./game");
+const { makeShapesRound } = require("./shapes");
 const questions = require("./questions.json");
 
 const PORT = Number(process.env.PORT) || 3000;
-const ROUNDS = Number(process.env.ROUNDS) || 7;
+const ROUNDS = { // per game mode
+  trivia: Number(process.env.ROUNDS) || 7,
+  shapes: Number(process.env.ROUNDS) || 10,
+};
 const GUESS_SECONDS = Number(process.env.GUESS_SECONDS) || 30;
+const READY_SECONDS = 3; // shapes mode: warning before the shapes appear
+const SHOW_SECONDS = Number(process.env.SHOW_SECONDS) || 3; // shapes mode: how long they stay up
 const COLORS = 12; // matches the .color-N classes in styles.css
 const GRACE_MS = 700; // lets last-instant submissions arrive over Wi-Fi
 const AWAY_MS = 5000; // how long a phone can drop out before guessing stops waiting for it
@@ -31,9 +37,10 @@ const players = new Map();
 let nextPlayerId = 1;
 
 // Phases: lobby -> guess -> guesses -> bet -> closed -> results -> (guess | final)
+// Shapes mode goes through ready -> show before each guess.
 // `step` goes up with every new phase or question. Clients send it back, so a
 // late or repeated message meant for an earlier step is ignored.
-const game = { phase: "lobby", step: 0, round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
+const game = { phase: "lobby", mode: "trivia", hideBets: false, step: 0, round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
 clearRound();
 
 // Phones asking to take over an offline player's seat: request id -> { socket, key, playerId }
@@ -53,6 +60,8 @@ function pickColor() {
 function clearRound() {
   Object.assign(game, {
     question: null,
+    scene: null, // shapes mode: what the big screen shows
+    ask: null, // shapes mode: { shape, color } to count, null meaning any
     answer: null, // stays null until reveal when the host answers later
     guesses: {}, // player id -> number
     editing: new Set(), // ids of players changing a guess; the old one counts if time runs out
@@ -76,12 +85,12 @@ function drawQuestion() {
 
 // ---------- Phases ----------
 
-function setPhase(phase, seconds, onTimeout) {
+function setPhase(phase, seconds, onTimeout, graceMs = GRACE_MS) {
   clearTimeout(timer);
   if (phase !== game.phase) game.step++;
   game.phase = phase;
   game.endsAt = seconds ? Date.now() + seconds * 1000 : null;
-  if (seconds) timer = setTimeout(onTimeout, seconds * 1000 + GRACE_MS);
+  if (seconds) timer = setTimeout(onTimeout, seconds * 1000 + graceMs);
   broadcast();
 }
 
@@ -91,6 +100,23 @@ function startQuestion({ question, answer }) {
   game.answer = answer;
   game.step++;
   setPhase("guess", GUESS_SECONDS, endGuessing);
+}
+
+function startShapes() {
+  clearRound();
+  Object.assign(game, makeShapesRound(game.round));
+  game.step++;
+  setPhase("ready", READY_SECONDS, () => setPhase("show", SHOW_SECONDS, askAboutShapes, 0), 0);
+}
+
+function askAboutShapes() {
+  game.question = "How many?"; // clients draw the shape from `ask`
+  setPhase("guess", GUESS_SECONDS, endGuessing);
+}
+
+function startRandomRound() {
+  if (game.mode === "shapes") startShapes();
+  else startQuestion(drawQuestion());
 }
 
 function endGuessing() {
@@ -154,27 +180,39 @@ const hostActions = {
   // A custom question with a null answer gets its answer at reveal.
   next(custom) {
     if (!["lobby", "results"].includes(game.phase)) return;
-    if (!players.size || game.round >= ROUNDS) return;
-    let question = drawQuestion;
+    if (!players.size || game.round >= ROUNDS[game.mode]) return;
     if (custom) {
+      if (game.mode !== "trivia") return;
       if (typeof custom.question !== "string") return;
       const text = custom.question.trim().slice(0, 300);
       if (!text || (custom.answer !== null && !Number.isFinite(custom.answer))) return;
-      question = () => ({ question: text, answer: custom.answer });
+      game.round++;
+      return startQuestion({ question: text, answer: custom.answer });
     }
     game.round++;
-    startQuestion(question());
+    startRandomRound();
   },
   skip() {
     const nobodyGuessed = game.phase === "guesses" && game.slots.length === 1;
     const noAnswerFound = game.phase === "closed" && game.answer === null;
-    if (game.phase === "guess" || nobodyGuessed || noAnswerFound) startQuestion(drawQuestion());
+    if (game.phase === "guess" || nobodyGuessed || noAnswerFound) startRandomRound();
+  },
+  setMode(mode) {
+    if (game.phase !== "lobby" || !["trivia", "shapes"].includes(mode)) return;
+    game.mode = mode;
+    broadcast();
   },
   endGuessing() {
     if (game.phase === "guess") endGuessing();
   },
   startBetting() {
     if (game.phase === "guesses" && game.slots.length > 1) setPhase("bet", game.betSeconds, endBetting);
+  },
+  // Whether the big screen hides bets for the last 10 seconds of betting.
+  setHideBets(hide) {
+    if (game.phase !== "lobby" || typeof hide !== "boolean") return;
+    game.hideBets = hide;
+    broadcast();
   },
   // Applies from the next time betting opens.
   setBetSeconds(seconds) {
@@ -258,9 +296,12 @@ function publicState() {
     phase: game.phase,
     step: game.step,
     round: game.round,
-    rounds: ROUNDS,
+    rounds: ROUNDS[game.mode],
     betSeconds: game.betSeconds,
+    mode: game.mode,
+    hideBets: game.hideBets,
     question: game.question,
+    ask: game.question === null ? null : game.ask,
     needsAnswer: game.question !== null && game.answer === null,
     msLeft: game.endsAt ? Math.max(0, game.endsAt - Date.now()) : null,
     slots: game.slots.map((slot) => ({
@@ -295,7 +336,9 @@ function broadcast() {
 function sendState(socket, state = publicState()) {
   const p = players.get(socket.data.key);
   const you = p ? { id: p.id, guess: game.guesses[p.id] ?? null, editing: game.editing.has(p.id) } : null;
-  socket.emit("state", { ...state, you });
+  // Only the big screen gets the shapes, and only while they're up.
+  const scene = socket.data.bigScreen && game.phase === "show" ? game.scene : null;
+  socket.emit("state", { ...state, you, scene });
 }
 
 // ---------- Connections ----------
@@ -305,6 +348,7 @@ io.on("connection", (socket) => {
 
   if (token !== undefined) {
     if (token !== hostToken) return socket.emit("bad-token");
+    socket.data.bigScreen = true;
     socket.on("host", runHostAction);
     joinOptions().then((options) => socket.emit("join-options", options));
     return sendState(socket);

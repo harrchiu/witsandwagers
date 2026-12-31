@@ -75,7 +75,7 @@ function render() {
   $("my-name").textContent = player.name;
   $("my-name").className = `tag color-${player.color}`;
   $("my-score").textContent = chips(player.score);
-  $("question").textContent = ["lobby", "final"].includes(phase) ? "" : question;
+  setHTML($("question"), ["lobby", "final"].includes(phase) ? "" : questionHTML());
 
   $("guess-form").hidden = !(phase === "guess" && editingGuess);
   $("betting").hidden = phase !== "bet";
@@ -84,6 +84,10 @@ function render() {
   let html = "";
   if (phase === "lobby") {
     html = `<h1>You're in!</h1><p>${player.host ? "Start the game when everyone has joined." : "Watch the big screen. The host will start the game."}</p>`;
+  } else if (phase === "ready") {
+    html = `<h1>Look at the big screen</h1><p class="countdown">3</p>`;
+  } else if (phase === "show") {
+    html = `<h1>Look at the big screen</h1>`;
   } else if (phase === "guess" && !editingGuess) {
     html = `<p>Your guess</p><p class="big">${fitNumber(you.guess, question)}</p>
       <button data-change>Change it</button>`;

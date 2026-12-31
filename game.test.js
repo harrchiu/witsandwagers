@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { buildSlots, winningSlot, validBets, scorePlayer } = require("./game");
+const { makeShapesRound, countMatches } = require("./shapes");
 
 const payouts = (guesses) => buildSlots(guesses).map((s) => s.payout);
 
@@ -43,4 +44,22 @@ test("bets are limited to two chips and the player's bankroll", () => {
   assert.ok(!validBets([{ slot: 3, extra: 0 }], 3, 5));
   assert.ok(!validBets([{ slot: 0, extra: -1 }], 3, 5));
   assert.ok(!validBets(Array(3).fill({ slot: 0, extra: 0 }), 3, 5));
+});
+
+test("shapes rounds have a countable answer and nothing overlaps", () => {
+  const kinds = new Set();
+  for (let i = 0; i < 1000; i++) {
+    const round = 1 + (i % 10);
+    const { scene, ask, answer } = makeShapesRound(round);
+    assert.ok(Math.abs(scene.length - (10 + 2 * round)) <= 1);
+    kinds.add(`${!!ask.shape}${!!ask.color}`);
+    assert.ok(ask.shape || ask.color);
+    assert.equal(answer, countMatches(scene, ask));
+    assert.ok(answer >= 3);
+    for (const [j, a] of scene.entries()) {
+      assert.ok(a.x > a.size / 2 && a.x < 900 - a.size / 2 && a.y > a.size / 2 && a.y < 500 - a.size / 2);
+      for (const b of scene.slice(j + 1)) assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= (a.size + b.size) / 2);
+    }
+  }
+  assert.equal(kinds.size, 3);
 });

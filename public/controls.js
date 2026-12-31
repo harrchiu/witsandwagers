@@ -7,6 +7,10 @@ $("host-controls").innerHTML = `
     <button class="primary">Reveal answer</button>
     <span id="late-error" class="error" role="alert"></span>
   </form>
+  <div id="mode" role="group" aria-label="Game mode" hidden>
+    <button data-mode="trivia">Trivia</button>
+    <button data-mode="shapes">Shapes</button>
+  </div>
   <div id="controls"></div>
   <div id="bet-time" hidden>
     <span>Betting time</span>
@@ -14,6 +18,7 @@ $("host-controls").innerHTML = `
     <b id="bet-seconds"></b>
     <button data-step="5" aria-label="5 seconds more">+5</button>
   </div>
+  <label id="hide-bets" hidden><input type="checkbox"> Hide bets on the big screen for the last 10 seconds</label>
   <details id="custom" hidden>
     <summary>Ask your own question</summary>
     <form id="custom-form">
@@ -62,18 +67,24 @@ function renderControls() {
   $("answer-form").hidden = !askAnswer;
   $("bet-time").hidden = !["lobby", "guess", "guesses", "results"].includes(phase);
   $("bet-seconds").textContent = `${state.betSeconds}s`;
-  $("custom").hidden = !(players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
+  $("mode").hidden = $("hide-bets").hidden = phase !== "lobby";
+  $("hide-bets").firstChild.checked = state.hideBets;
+  for (const button of $("mode").children) button.setAttribute("aria-pressed", button.dataset.mode === state.mode);
+  $("custom").hidden = !(state.mode === "trivia" && players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
 }
 
 function buttons() {
-  const { phase, players, slots, round, rounds } = state;
+  const { phase, players, slots, round, rounds, mode } = state;
+  const different = mode === "shapes" ? "Different shapes" : "Different question";
   switch (phase) {
     case "lobby": return players.length ? [["next", "Start game", true]] : [];
-    case "guess": return [["endGuessing", "Stop guessing", true], ["skip", "Different question"]];
-    case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", "Different question", true]];
+    case "guess": return [["endGuessing", "Stop guessing", true], ["skip", different]];
+    case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", different, true]];
+    case "ready":
+    case "show": return [];
     case "bet": return [["addBetTime", "+10 seconds"], ["endBetting", "Close bets", true]];
     case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
-    case "results": return round < rounds ? [["next", "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
+    case "results": return round < rounds ? [["next", mode === "shapes" ? "Next round" : "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
     case "final": return [["newGame", "Play again", true]];
   }
 }
@@ -87,6 +98,13 @@ $("seat-requests").addEventListener("click", (e) => {
   const button = e.target.closest("[data-seat]");
   if (button) socket.emit("host", button.dataset.seat, Number(button.dataset.id));
 });
+
+$("mode").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-mode]");
+  if (button) socket.emit("host", "setMode", button.dataset.mode);
+});
+
+$("hide-bets").addEventListener("change", (e) => socket.emit("host", "setHideBets", e.target.checked));
 
 $("bet-time").addEventListener("click", (e) => {
   const button = e.target.closest("[data-step]");
