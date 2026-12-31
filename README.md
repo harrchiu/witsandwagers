@@ -29,7 +29,7 @@ next to your name on the host screen. Host controls appear on your phone and you
 
 ## Change things
 
-- Questions: edit `questions.json`, or use "Ask your own question" on the host screen. Type the answer
+- Questions: edit `questions.json` (`source` is optional, for settling arguments), or use "Ask your own question" on the host screen. Type the answer
   up front, or choose "Ask, answer later" and enter it after betting closes.
 - Betting time: use −5 / +5 on the host screen, any time bets are not open.
 - Other settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS` (starting value), `PORT`, `HOST_IP`.
