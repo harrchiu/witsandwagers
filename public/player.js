@@ -85,7 +85,7 @@ function render() {
 
 function slotLabel(index) {
   const slot = state.slots[index];
-  return slot.value === null ? "All too high" : formatNumber(slot.value, state.question);
+  return slot.value === null ? "All guesses are too high" : formatNumber(slot.value, state.question);
 }
 
 // Inside of a guess row: odds, the guess, who wrote it, and this player's chips.
@@ -110,7 +110,7 @@ function resultHTML(player) {
   const r = scores[player.id] || { bonus: 0, delta: 0 };
   const answerText = formatNumber(answer, state.question);
   const why = winner === 0
-    ? "Every guess was over, so “All too high” wins."
+    ? "Every guess was over, so “All guesses are too high” wins."
     : `${slotLabel(winner)} wins: the closest guess without going over.`;
   return `<div><p>The answer</p><p class="big">${answerText}</p></div>
     <p>${why}</p>
@@ -134,7 +134,7 @@ function resultLines(player, winner, bonus) {
 
   player.bets.forEach(({ slot, extra }, i) => {
     const { payout } = state.slots[slot];
-    const name = `Chip ${i + 1} on ${slotLabel(slot)}`;
+    const name = `Chip ${i + 1} on ${slot === 0 ? `“${slotLabel(slot)}”` : slotLabel(slot)}`;
     if (slot === winner) {
       const stake = extra ? `(1 chip + ${extra} extra) × ${payout}` : `1 chip × ${payout}`;
       lines.push([`${name} won`, stake, (1 + extra) * payout]);
