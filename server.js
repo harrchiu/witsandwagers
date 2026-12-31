@@ -213,7 +213,7 @@ io.on("connection", (socket) => {
     socket.on("host", (action, data) => {
       if (Object.hasOwn(hostActions, action)) hostActions[action](data);
     });
-    socket.emit("join-info", joinInfo);
+    joinOptions().then((options) => socket.emit("join-options", options));
     return sendState(socket);
   }
 
@@ -282,8 +282,15 @@ function localAddresses() {
     .sort((a, b) => rank(a) - rank(b));
 }
 
-const addresses = localAddresses();
-const joinInfo = { url: `http://${addresses[0] || "localhost"}:${PORT}`, qr: null };
+// Every address phones might reach, best guess first. Worked out fresh each
+// time so it stays right if the laptop changes networks.
+function joinOptions() {
+  const addresses = localAddresses();
+  return Promise.all((addresses.length ? addresses : ["localhost"]).map(async (address) => {
+    const url = `http://${address}:${PORT}`;
+    return { url, local: address === "localhost", qr: await QRCode.toDataURL(url, { width: 800, margin: 4 }) };
+  }));
+}
 
 server.on("error", (err) => {
   if (err.code !== "EADDRINUSE") throw err;
@@ -291,16 +298,11 @@ server.on("error", (err) => {
   process.exit(1);
 });
 
-QRCode.toDataURL(joinInfo.url, { width: 480, margin: 2 }).then((qr) => {
-  joinInfo.qr = qr;
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log(`\nHost screen (open on this laptop, keep private):`);
-    console.log(`  http://localhost:${PORT}/host?token=${hostToken}`);
-    console.log(`\nPlayers join at:\n  ${joinInfo.url}`);
-    if (!addresses.length) console.log("  No Wi-Fi address found. Connect to Wi-Fi and restart.");
-    if (addresses.length > 1) {
-      console.log(`\nIf phones can't connect, restart with HOST_IP set to one of: ${addresses.slice(1).join(", ")}`);
-    }
-    console.log("\nPress Ctrl+C to stop.\n");
-  });
+server.listen(PORT, "0.0.0.0", () => {
+  const addresses = localAddresses();
+  console.log(`\nHost screen (open on this laptop, keep private):`);
+  console.log(`  http://localhost:${PORT}/host?token=${hostToken}`);
+  console.log(`\nPlayers join at:\n  http://${addresses[0] || "localhost"}:${PORT}`);
+  if (!addresses.length) console.log("  No Wi-Fi address found. Connect to Wi-Fi, then refresh the host screen.");
+  console.log("\nPress Ctrl+C to stop.\n");
 });

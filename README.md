@@ -33,7 +33,9 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 
 - Check they are on the same Wi-Fi and not on mobile data.
 - Allow Node.js through the laptop's firewall.
-- If the address looks wrong (a VPN can cause this), set `HOST_IP` to the laptop's Wi-Fi address.
+- If the QR code scans but the page won't load, press "Try another address" under it (shown when the
+  laptop has more than one). Refresh the host screen after changing Wi-Fi.
+- If no address works (a VPN can cause this), set `HOST_IP` to the laptop's Wi-Fi address.
 - Guest networks often block devices from seeing each other. Use another network or a hotspot.
 
 Scores live in memory, so stopping the server ends the game. Refreshing a phone does not.

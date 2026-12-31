@@ -1,14 +1,16 @@
 const token = new URLSearchParams(location.search).get("token") || "";
 const socket = io({ auth: { token } });
-let joinInfo = null;
+let joinOptions = []; // [{ url, qr, local }], best guess first
+let joinChoice = 0;
 let state = null;
 
 socket.on("bad-token", () => {
   $("question").textContent = "This host link isn't valid";
   setHTML($("stage"), "<p>Open the host link printed in the terminal. It changes each time the server starts.</p>");
 });
-socket.on("join-info", (info) => {
-  joinInfo = info;
+socket.on("join-options", (options) => {
+  joinOptions = options;
+  joinChoice = 0;
   if (state) render();
 });
 socket.on("state", (next) => {
@@ -21,7 +23,8 @@ socket.on("disconnect", () => ($("round").textContent = "Server disconnected"));
 function render() {
   const { phase, round, rounds, players } = state;
   $("round").textContent = round ? `Question ${round} of ${rounds}` : "Wits & Wagers";
-  $("join-url").textContent = phase !== "lobby" && joinInfo ? `Join: ${joinInfo.url.replace("http://", "")}` : "";
+  const join = joinOptions[joinChoice];
+  $("join-url").textContent = phase !== "lobby" && join ? `Join: ${join.url.replace("http://", "")}` : "";
   $("question").textContent = phase === "lobby" ? "Join on your phone" : phase === "final" ? "Final scores" : state.question;
 
   setHTML($("stage"), stageHTML());
@@ -60,10 +63,13 @@ function playerHTML(p) {
 function stageHTML() {
   const { phase, players, slots, results, question } = state;
   if (phase === "lobby") {
-    if (!joinInfo) return "";
-    return `<div class="join-panel"><img src="${joinInfo.qr}" alt="QR code to join">
-      <div><p>Same Wi-Fi, then scan or go to</p><p class="url">${esc(joinInfo.url)}</p>
-      <p>${players.length ? `${players.length} joined` : "Waiting for players…"}</p></div></div>`;
+    const join = joinOptions[joinChoice];
+    if (!join) return "";
+    if (join.local) return `<p class="status">This laptop isn't on Wi-Fi. Connect it, then refresh this page.</p>`;
+    return `<div class="join-panel"><img src="${join.qr}" alt="QR code to join">
+      <div><p>Join the same Wi-Fi, then scan with your camera or go to</p><p class="url">${esc(join.url)}</p>
+      <p>${players.length ? `${players.length} joined` : "Waiting for players…"}</p>
+      ${joinOptions.length > 1 ? `<button data-next-address>Page won't load? Try another address (${joinChoice + 1} of ${joinOptions.length})</button>` : ""}</div></div>`;
   }
   if (phase === "guess") {
     return `<p class="status">${players.filter((p) => p.guessed).length} of ${players.length} guesses in</p>
@@ -94,6 +100,12 @@ function stageHTML() {
     </section>`;
   }).join("")}</div>`;
 }
+
+$("stage").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-next-address]")) return;
+  joinChoice = (joinChoice + 1) % joinOptions.length;
+  render();
+});
 
 $("controls").addEventListener("click", (e) => {
   const button = e.target.closest("[data-action]");
