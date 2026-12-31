@@ -76,5 +76,19 @@
   {"question": "How many pairs of lost sunglasses are turned in at Walt Disney World per day?", "answer": 210, "source": "https://mickeyvacations.com/Articles/2019WDWFunFacts.htm"},
   {"question": "How many Cokes are served at Walt Disney World per year?", "answer": 75000000, "source": "https://mickeyvacations.com/Articles/2019WDWFunFacts.htm"},
   {"question": "How many miles does the average US driver drive per year?", "answer": 13735, "source": "https://www.fhwa.dot.gov/policyinformation/pubs/our_nations_highways_2026/drivers.cfm"},
-  {"question": "How many Hershey's Kisses are made per day?", "answer": 80000000, "source": "https://m.hersheys.com/brands/kisses.html"}
+  {"question": "How many Hershey's Kisses are made per day?", "answer": 80000000, "source": "https://m.hersheys.com/brands/kisses.html"},
+  {"question": "How many words are in all seven Harry Potter books combined?", "answer": 1084170, "source": "https://www.wordcountertool.net/word-count-popular-books"},
+  {"question": "How many words are in the Lord of the Rings trilogy, to the nearest thousand?", "answer": 481000, "source": "https://www.wordcountertool.net/word-count-popular-books"},
+  {"question": "How many words are in the King James Bible?", "answer": 783137, "source": "https://www.wordcountertool.net/word-count-popular-books"},
+  {"question": "How many words long is The Cat in the Hat?", "answer": 1626, "source": "https://en.wikipedia.org/wiki/The_Cat_in_the_Hat"},
+  {"question": "How many different words are used in Green Eggs and Ham?", "answer": 50, "source": "https://www.snopes.com/fact-check/green-eggs-and-ham/"},
+  {"question": "How many words are in Eminem's six-minute song Rap God?", "answer": 1560, "source": "https://www.guinnessworldrecords.com/world-records/112754-most-words-in-a-hit-single"},
+  {"question": "How many minutes would it take to watch all eight Harry Potter movies back to back?", "answer": 1179, "source": "https://www.filmink.com.au/how-long-does-it-take-to-watch-all-the-harry-potter-movies/"},
+  {"question": "How many minutes would it take to watch all three extended Lord of the Rings movies back to back?", "answer": 682, "source": "https://www.slashfilm.com/1758709/lord-of-the-rings-trilogy-runtimes-theatrical-extended-editions"},
+  {"question": "How many cups of coffee do the six main characters drink across all of Friends, according to a fan who counted?", "answer": 1154, "source": "https://www.timeout.com/usa/blog/this-is-the-total-amount-of-coffee-the-friends-characters-drank-over-236-episodes-062817"},
+  {"question": "How many people does John Wick kill across his four movies, by the most quoted fan count?", "answer": 439, "source": "https://www.looper.com/1825643/how-many-people-john-wick-killed-movies"},
+  {"question": "How many minutes is Darth Vader on screen in the original Star Wars trilogy, by the most quoted count?", "answer": 34, "source": "https://uncrate.com/video/darth-vader-an-icon-in-34-minutes"},
+  {"question": "How many hairs did Pixar animate on Sulley in Monsters, Inc.?", "answer": 2320413, "source": "https://theweek.com/articles/474500/brave-pixars-other-incredibly-detailoriented-movies-by-numbers"},
+  {"question": "How many balloons did Pixar animate lifting the house off the ground in Up?", "answer": 20622, "source": "https://theweek.com/articles/474500/brave-pixars-other-incredibly-detailoriented-movies-by-numbers"},
+  {"question": "How many frames are in the movie Toy Story?", "answer": 114240, "source": "https://fortune.com/2015/09/14/pixar-brings-movies-life/"}
 ]
