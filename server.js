@@ -38,7 +38,7 @@ let deck = [];
 function clearRound() {
   Object.assign(game, {
     question: null,
-    answer: null,
+    answer: null, // stays null until reveal when the host answers later
     guesses: {}, // player id -> number
     slots: [],
     bets: {}, // player id -> [{ slot, extra }]
@@ -107,13 +107,14 @@ function everyoneGuessed() {
 
 const hostActions = {
   // Starts the game or the next round. With no custom question, draws one.
+  // A custom question with a null answer gets its answer at reveal.
   next(custom) {
     if (!["lobby", "results"].includes(game.phase)) return;
     if (!players.size || game.round >= ROUNDS) return;
     let question = drawQuestion;
     if (custom) {
       const text = String(custom.question || "").trim().slice(0, 300);
-      if (!text || !Number.isFinite(custom.answer)) return;
+      if (!text || (custom.answer !== null && !Number.isFinite(custom.answer))) return;
       question = () => ({ question: text, answer: custom.answer });
     }
     game.round++;
@@ -121,7 +122,8 @@ const hostActions = {
   },
   skip() {
     const nobodyGuessed = game.phase === "guesses" && game.slots.length === 1;
-    if (game.phase === "guess" || nobodyGuessed) startQuestion(drawQuestion());
+    const noAnswerFound = game.phase === "closed" && game.answer === null;
+    if (game.phase === "guess" || nobodyGuessed || noAnswerFound) startQuestion(drawQuestion());
   },
   endGuessing() {
     if (game.phase === "guess") endGuessing();
@@ -138,8 +140,13 @@ const hostActions = {
   endBetting() {
     if (game.phase === "bet") endBetting();
   },
-  reveal() {
-    if (game.phase === "closed") reveal();
+  reveal(answer) {
+    if (game.phase !== "closed") return;
+    if (game.answer === null) {
+      if (!Number.isFinite(answer)) return;
+      game.answer = answer;
+    }
+    reveal();
   },
   finish() {
     if (game.phase === "results") setPhase("final");
@@ -173,6 +180,7 @@ function publicState() {
     rounds: ROUNDS,
     betSeconds: game.betSeconds,
     question: game.question,
+    needsAnswer: game.question !== null && game.answer === null,
     msLeft: game.endsAt ? Math.max(0, game.endsAt - Date.now()) : null,
     slots: game.slots.map((slot) => ({
       ...slot,

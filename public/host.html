@@ -21,6 +21,11 @@
 
   <footer>
     <ul id="players"></ul>
+    <form id="answer-form" hidden>
+      <input id="late-answer" placeholder="Correct answer" aria-label="Correct answer" inputmode="decimal" autocomplete="off">
+      <button class="primary">Reveal answer</button>
+      <span id="late-error" class="error" role="alert"></span>
+    </form>
     <div id="controls"></div>
     <div id="bet-time" hidden>
       <span>Betting time</span>
@@ -32,8 +37,9 @@
       <summary>Ask your own question</summary>
       <form id="custom-form">
         <input id="custom-question" placeholder="Question" aria-label="Question" maxlength="300" autocomplete="off" required>
-        <input id="custom-answer" class="masked" placeholder="Answer (hidden)" aria-label="Answer" inputmode="decimal" autocomplete="off" required>
-        <button>Ask this</button>
+        <input id="custom-answer" class="masked" placeholder="Answer (hidden)" aria-label="Answer" inputmode="decimal" autocomplete="off">
+        <button value="now">Ask with this answer</button>
+        <button value="later">Ask, answer later</button>
         <span id="custom-error" class="error" role="alert"></span>
       </form>
     </details>

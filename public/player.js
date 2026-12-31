@@ -68,7 +68,7 @@ function render() {
       ? `<h1>Guesses are in</h1><p>Betting opens soon. Who do you trust?</p>`
       : `<h1>Nobody guessed</h1><p>A new question is on its way.</p>`;
   } else if (phase === "closed") {
-    html = `<h1>Bets are closed</h1>${betSummary(player)}`;
+    html = `<h1>Bets are closed</h1>${state.needsAnswer ? "<p>The host is looking up the answer.</p>" : ""}${betSummary(player)}`;
   } else if (phase === "results") {
     html = resultHTML(player);
   } else if (phase === "final") {

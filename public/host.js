@@ -31,6 +31,14 @@ function render() {
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
   setHTML($("controls"), buttons().map(([action, label, primary]) =>
     `<button data-action="${action}" class="${primary ? "primary" : ""}">${label}</button>`).join(""));
+  const askAnswer = phase === "closed" && state.needsAnswer;
+  if (askAnswer && $("answer-form").hidden) {
+    $("answer-form").reset();
+    $("late-error").textContent = "";
+    $("answer-form").hidden = false;
+    $("late-answer").focus();
+  }
+  $("answer-form").hidden = !askAnswer;
   $("bet-time").hidden = !["lobby", "guess", "guesses", "results"].includes(phase);
   $("bet-seconds").textContent = `${state.betSeconds}s`;
   $("custom").hidden = !(players.length && (phase === "lobby" || (phase === "results" && round < rounds)));
@@ -43,7 +51,7 @@ function buttons() {
     case "guess": return [["endGuessing", "Stop guessing", true], ["skip", "Different question"]];
     case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", "Different question", true]];
     case "bet": return [["endBetting", "Close bets", true]];
-    case "closed": return [["reveal", "Reveal answer", true]];
+    case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
     case "results": return round < rounds ? [["next", "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
     case "final": return [["newGame", "Play again", true]];
   }
@@ -85,7 +93,7 @@ function stageHTML() {
   const status = {
     guesses: "Talk it over, then bet on the best guess.",
     bet: "Place your bets",
-    closed: "Bets are closed",
+    closed: state.needsAnswer ? "Bets are closed. Look up the answer and enter it below." : "Bets are closed",
     results: results && `Answer: <strong>${formatNumber(results.answer, question)}</strong>`,
   }[phase];
   return `<p class="status">${status}</p><div class="mat">${slots.map((slot, i) => {
@@ -124,11 +132,20 @@ $("players").addEventListener("click", (e) => {
   if (player && confirm(`Remove ${player.name} and their score?`)) socket.emit("host", "kick", player.id);
 });
 
+$("answer-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const answer = parseNumber($("late-answer").value);
+  $("late-error").textContent = answer === null ? "Enter a number." : "";
+  if (answer !== null) socket.emit("host", "reveal", answer);
+});
+
 $("custom-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const answer = parseNumber($("custom-answer").value);
-  $("custom-error").textContent = answer === null ? "The answer must be a number." : "";
-  if (answer === null) return;
+  const later = e.submitter?.value === "later";
+  const answer = later ? null : parseNumber($("custom-answer").value);
+  const missing = !later && answer === null;
+  $("custom-error").textContent = missing ? "Enter a number, or choose “Ask, answer later”." : "";
+  if (missing) return;
   socket.emit("host", "next", { question: $("custom-question").value, answer });
   e.target.reset();
   $("custom").open = false;

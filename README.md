@@ -24,7 +24,8 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 
 ## Change things
 
-- Questions: edit `questions.json`, or use "Ask your own question" on the host screen.
+- Questions: edit `questions.json`, or use "Ask your own question" on the host screen. Type the answer
+  up front, or choose "Ask, answer later" and enter it after betting closes.
 - Betting time: use −5 / +5 on the host screen, any time bets are not open.
 - Other settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS` (starting value), `PORT`, `HOST_IP`.
   On macOS or Linux: `GUESS_SECONDS=45 npm start`.

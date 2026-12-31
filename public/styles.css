@@ -166,6 +166,8 @@ footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--fe
 #bet-seconds { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
 #custom { font-size: .8em; text-align: center; }
 #custom summary { cursor: pointer; }
+#answer-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 #custom form { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 #custom-question { flex: 1 1 300px; max-width: 600px; }
 .masked { -webkit-text-security: disc; }
+#custom-error, #late-error { order: -1; flex-basis: 100%; text-align: center; }
