@@ -215,6 +215,8 @@ $("join").addEventListener("submit", (e) => {
   socket.emit("join", name, (error) => ($("join-error").textContent = error || ""));
 });
 
+addCommasWhileTyping($("guess"));
+
 function submitGuess() {
   const value = parseNumber($("guess").value);
   $("guess-error").textContent = value === null ? "Enter a number." : "";

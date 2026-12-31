@@ -13,14 +13,31 @@ function setHTML(el, html) {
 }
 
 // Years read better without a thousands comma.
+const isYear = (question) => /\b(what|which) year\b/i.test(question || "");
+
 function formatNumber(value, question) {
-  const isYear = /\b(what|which) year\b/i.test(question || "");
-  return value.toLocaleString("en-US", { useGrouping: !isYear, maximumFractionDigits: 6 });
+  return value.toLocaleString("en-US", { useGrouping: !isYear(question), maximumFractionDigits: 6 });
 }
 
 function parseNumber(text) {
   const clean = text.replace(/[,\s]/g, "");
   return clean && Number.isFinite(Number(clean)) ? Number(clean) : null;
+}
+
+// Adds thousands commas while typing, keeping the cursor next to the same digit.
+function addCommasWhileTyping(input) {
+  input.addEventListener("input", () => {
+    const parts = input.value.replace(/[,\s]/g, "").match(/^(-?)(\d*)(\.\d*)?$/);
+    if (!parts || isYear(state?.question)) return;
+    const [, sign, whole, decimals = ""] = parts;
+    const kept = input.value.slice(0, input.selectionStart).replace(/[,\s]/g, "").length;
+    const text = sign + whole.replace(/\B(?=(\d{3})+$)/g, ",") + decimals;
+    if (text === input.value) return;
+    let cursor = 0;
+    for (let seen = 0; seen < kept; cursor++) if (text[cursor] !== ",") seen++;
+    input.value = text;
+    input.setSelectionRange(cursor, cursor);
+  });
 }
 
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");

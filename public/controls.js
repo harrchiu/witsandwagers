@@ -65,6 +65,7 @@ $("bet-time").addEventListener("click", (e) => {
   if (button) socket.emit("host", "setBetSeconds", state.betSeconds + Number(button.dataset.step));
 });
 
+addCommasWhileTyping($("late-answer"));
 $("answer-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const answer = parseNumber($("late-answer").value);
