@@ -20,7 +20,7 @@ next to your name on the host screen. Host controls appear on your phone and you
 ## Shapes mode
 
 Pick "Shapes" next to "Start game". After a 3-2-1 countdown, colored shapes flash up on the big screen
-for 3 seconds. Then everyone guesses how many there were of the one pictured (stripes mean any color), or
+for 3 seconds. Then everyone guesses how many there were of the one pictured (a dotted outline means any color), or
 how many shapes were a certain color. There are 10 rounds, growing from about 12 shapes
 to about 30. Betting and scoring work the same.
 

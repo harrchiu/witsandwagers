@@ -35,18 +35,16 @@ function sceneHTML(scene) {
       transform="translate(${s.x} ${s.y}) rotate(${s.turn}) scale(${s.size / 100})"/>`).join("")}</svg>`;
 }
 
-// The shape to count, as a picture. For any color, it has stripes of every color.
+const OUTLINE_DOTS = { circle: 22, square: 24, triangle: 21, star: 30 }; // puts a dot on every corner
+
+// The shape to count, as a picture. For any color, it's an empty dotted outline.
 function askIcon({ shape, color }) {
   const label = [color, shape].filter(Boolean).join(" ") + "s";
-  let art;
-  if (color) {
-    art = `<path d="${SHAPE_PATHS[shape]}" fill="${SHAPE_COLORS[color]}"/>`;
-  } else {
-    const colors = Object.values(SHAPE_COLORS);
-    art = `<clipPath id="ask-${shape}"><path d="${SHAPE_PATHS[shape]}"/></clipPath><g clip-path="url(#ask-${shape})">${
-      colors.map((c, i) => `<rect x="${-50 + i * 25}" y="-50" width="25.5" height="100" fill="${c}"/>`).join("")}</g>`;
-  }
-  return `<span class="ask"><svg viewBox="-52 -52 104 104" role="img" aria-label="${label}">${art}</svg></span>`;
+  const paint = color
+    ? `fill="${SHAPE_COLORS[color]}"`
+    : `fill="none" stroke="${SHAPE_COLORS.black}" stroke-width="8"
+      stroke-linecap="round" stroke-dasharray="0 1" pathLength="${OUTLINE_DOTS[shape]}"`;
+  return `<span class="ask"><svg viewBox="-54 -54 108 108" role="img" aria-label="${label}"><path d="${SHAPE_PATHS[shape]}" ${paint}/></svg></span>`;
 }
 
 function questionHTML() {
