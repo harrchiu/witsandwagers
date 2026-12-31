@@ -217,7 +217,8 @@ footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--fe
 #players .up { color: var(--gold); }
 #players .down { color: #ff9d94; }
 #players .star[aria-pressed="true"] { color: var(--gold); opacity: 1; }
-#players li > :last-child:not(button) { margin-right: 10px; }
+#players li > :last-child:not(button) { margin-right: 6px; }
+.host.crowded #players { gap: 6px; }
 #phone-hint { font-size: .8em; text-align: center; opacity: .85; }
 #players button { min-height: 32px; padding: 0 8px; border: 0; background: none; opacity: .6; }
 #controls { display: flex; justify-content: center; gap: 12px; }
