@@ -187,7 +187,8 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
   font-size: calc(var(--row) * .4);
 }
 .slot strong { flex: 0 0 34%; min-width: 0; font-size: 1.25em; line-height: 1.1; }
-.slot strong.words { font-size: 1em; }
+.slot strong.words { flex: none; font-size: 1em; white-space: nowrap; }
+.slot small:empty { display: none; }
 .slot small { flex: 0 0 20%; min-width: 0; font-size: max(.8em, 15px); line-height: 1.15; overflow-wrap: anywhere; }
 .slot ul { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .slot li { padding: 1px 12px; border-radius: 99px; font-size: max(.85em, 16px); font-weight: 600; }

@@ -91,10 +91,12 @@ function slotLabel(index) {
 // Inside of a guess row: odds, the guess, who wrote it, and this player's chips.
 function slotRowHTML(index, bets, color) {
   const { value, payout, by } = state.slots[index];
+  // Kept on one line: the words are as wide as about 18.5 digits.
+  const tooHigh = `<span class="fit" style="--length: 18.5"><span>${slotLabel(index)}</span></span>`;
   const placed = bets.map((bet, i) => bet?.slot !== index ? "" :
     `<span class="chip color-${color}">${i + 1}</span>${bet.extra ? `<small class="extra">+${bet.extra}</small>` : ""}`);
   return `<span class="odds">${payout}:1</span>
-    <span class="value">${value === null ? slotLabel(index) : fitNumber(value, state.question)}<small>${esc(by.join(", "))}</small></span>
+    <span class="value">${value === null ? tooHigh : fitNumber(value, state.question)}<small>${esc(by.join(", "))}</small></span>
     <span class="placed">${placed.join("")}</span>`;
 }
 
