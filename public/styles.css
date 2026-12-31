@@ -147,8 +147,8 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 28px;
-  padding: 24px 32px;
+  gap: 16px;
+  padding: 16px 32px;
   text-align: center;
 }
 .host h1 { font-size: clamp(2rem, 3.6vw, 4rem); }
@@ -159,25 +159,38 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .join-panel button { margin-top: 16px; font-size: .75em; }
 .join-panel img { width: min(52vh, 80vw); image-rendering: pixelated; }
 .join-panel .url { font-size: 1.7em; font-weight: 700; color: var(--gold); }
-.mat { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+.mat {
+  --row: 76px; /* fitRows() in host.js shrinks this on a full screen */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 20px;
+  width: min(1200px, 100%);
+  margin: 14px auto 0;
+  text-align: left;
+}
+.arrow { grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .9em; font-weight: 600; }
+.arrow i { position: relative; flex: 1; width: 4px; margin: 10px 0; background: #fff; }
+.arrow i::before, .arrow i::after { content: ""; position: absolute; left: -8px; border: 10px solid transparent; }
+.arrow i::before { top: -12px; border-top: 0; border-bottom: 14px solid #fff; }
+.arrow i::after { bottom: -12px; border-bottom: 0; border-top: 14px solid #fff; }
 .slot {
-  flex: 1 1 130px;
-  max-width: 230px;
-  min-height: 230px;
+  grid-column: 2;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 10px;
+  align-items: center;
+  gap: 20px;
+  min-height: var(--row);
+  padding: 2px 20px;
   border: 4px solid transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--card);
   color: var(--ink);
+  font-size: calc(var(--row) * .4);
 }
-.slot strong { font-size: 1.5em; line-height: 1.1; overflow-wrap: anywhere; }
-.slot strong.words { font-size: 1.05em; }
-.slot small { font-size: .75em; overflow-wrap: anywhere; }
-.slot ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: auto; }
-.slot li { padding: 2px 12px; border-radius: 99px; font-size: .85em; font-weight: 600; }
+.slot strong { flex: 0 0 34%; min-width: 0; font-size: 1.25em; line-height: 1.1; }
+.slot strong.words { font-size: 1em; }
+.slot small { flex: 0 0 20%; min-width: 0; font-size: max(.8em, 15px); line-height: 1.15; overflow-wrap: anywhere; }
+.slot ul { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.slot li { padding: 1px 12px; border-radius: 99px; font-size: max(.85em, 16px); font-weight: 600; }
 .slot.winner { border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold); }
 .slot.loser { opacity: .5; }
 .final { width: min(640px, 100%); margin: 0 auto; }

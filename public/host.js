@@ -31,7 +31,18 @@ function render() {
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
   $("phone-hint").hidden = !(phase === "lobby" && players.length && !players.some((p) => p.host));
   renderControls();
+  fitRows();
 }
+
+// Shrinks the guess rows just enough for the whole page to fit on screen.
+function fitRows() {
+  const mat = document.querySelector(".mat");
+  if (!mat) return;
+  mat.style.removeProperty("--row");
+  const overflow = document.body.scrollHeight - window.innerHeight;
+  if (overflow > 0) mat.style.setProperty("--row", `${Math.max(36, 76 - overflow / state.slots.length)}px`);
+}
+window.addEventListener("resize", fitRows);
 
 function playerHTML(p) {
   const delta = state.results?.scores[p.id]?.delta;
@@ -74,7 +85,11 @@ function stageHTML() {
     closed: state.needsAnswer ? "Bets are closed. Look up the answer and enter it below." : "Bets are closed",
     results: results && `Answer: <strong>${formatNumber(results.answer, question)}</strong>`,
   }[phase];
-  return `<p class="status">${status}</p><div class="mat">${slots.map((slot, i) => {
+  // The arrow runs beside the guesses only, not the "too high" row above them.
+  const arrow = slots.length > 2
+    ? `<div class="arrow" style="grid-row: 2 / span ${slots.length - 1}"><span>Lower</span><i></i><span>Higher</span></div>`
+    : "";
+  return `<p class="status">${status}</p><div class="mat">${arrow}${slots.map((slot, i) => {
     const bets = players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
       `<li class="color-${p.color}">${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));
     const outcome = results ? (results.winner === i ? "winner" : "loser") : "";
