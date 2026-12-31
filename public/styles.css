@@ -140,7 +140,10 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 #host-controls { display: grid; gap: 14px; }
 
 /* ---------- Big screen ---------- */
-.host { font-size: 22px; }
+/* fitRows() in host.js shrinks these two when the screen is full. */
+.host { --row: 76px; --qr: min(52vh, 80vw); font-size: 22px; }
+.host #status { margin: 0 auto; font-size: 1.15em; font-weight: 600; text-align: center; }
+.host #timer { margin-left: 0; }
 .host #join-url { opacity: .85; }
 .host main {
   flex: 1;
@@ -152,15 +155,22 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
   text-align: center;
 }
 .host h1 { font-size: clamp(2rem, 3.6vw, 4rem); }
+.host.crowded h1 { font-size: clamp(1.5rem, 2.4vw, 3rem); }
+.host.crowded main { gap: 8px; padding-block: 12px; }
+.host.crowded .status { font-size: 1.2em; }
+.host.crowded .status strong { font-size: 1.4em; }
+.host.crowded .slot strong:not(.words) { flex-basis: 26%; }
+.host.crowded .slot small { flex-basis: 16%; }
+.host #host-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 28px; }
+.host #custom[open] { flex-basis: 100%; }
 .status { font-size: 1.5em; }
 .status strong { color: var(--gold); font-size: 1.6em; }
 .join-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 40px; text-align: left; }
 .join-panel > div { max-width: 560px; }
 .join-panel button { margin-top: 16px; font-size: .75em; }
-.join-panel img { width: min(52vh, 80vw); image-rendering: pixelated; }
+.join-panel img { width: var(--qr); image-rendering: pixelated; }
 .join-panel .url { font-size: 1.7em; font-weight: 700; color: var(--gold); }
 .mat {
-  --row: 76px; /* fitRows() in host.js shrinks this on a full screen */
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 20px;
@@ -196,6 +206,7 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .slot.loser { opacity: .5; }
 .final { width: min(640px, 100%); margin: 0 auto; }
 .final li { display: grid; grid-template-columns: 2em 1fr auto; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 1.3em; text-align: left; }
+.final.long li { padding-block: 5px; font-size: 1.1em; }
 .final .first { background: var(--gold); color: var(--ink); border-radius: 10px; font-weight: 700; }
 footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--felt-dark); }
 #players { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -206,6 +217,7 @@ footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--fe
 #players .up { color: var(--gold); }
 #players .down { color: #ff9d94; }
 #players .star[aria-pressed="true"] { color: var(--gold); opacity: 1; }
+#players li > :last-child:not(button) { margin-right: 10px; }
 #phone-hint { font-size: .8em; text-align: center; opacity: .85; }
 #players button { min-height: 32px; padding: 0 8px; border: 0; background: none; opacity: .6; }
 #controls { display: flex; justify-content: center; gap: 12px; }

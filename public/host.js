@@ -21,11 +21,14 @@ socket.on("state", (next) => {
 socket.on("disconnect", () => ($("round").textContent = "Server disconnected"));
 
 function render() {
-  const { phase, round, rounds, players } = state;
+  const { phase, round, rounds, players, slots } = state;
   $("round").textContent = round ? `Question ${round} of ${rounds}` : "Wits & Wagers";
   const join = joinOptions[joinChoice];
   $("join-url").textContent = phase !== "lobby" && join ? `Join: ${join.url.replace("http://", "")}` : "";
   $("question").textContent = phase === "lobby" ? "Join on your phone" : phase === "final" ? "Final scores" : state.question;
+
+  $("status").textContent = statusText();
+  document.body.classList.toggle("crowded", slots.length >= 7 && phase !== "final");
 
   setHTML($("stage"), stageHTML());
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
@@ -34,26 +37,45 @@ function render() {
   fitRows();
 }
 
-// Shrinks the guess rows just enough for the whole page to fit on screen.
+// Shrinks the guess rows (or the lobby QR code) just enough for the whole page
+// to fit on screen. Repeats because rows with many bets can wrap and stay tall.
 function fitRows() {
-  const mat = document.querySelector(".mat");
-  if (!mat) return;
-  mat.style.removeProperty("--row");
-  const overflow = document.body.scrollHeight - window.innerHeight;
-  if (overflow > 0) mat.style.setProperty("--row", `${Math.max(36, 76 - overflow / state.slots.length)}px`);
+  const root = document.body.style;
+  root.removeProperty("--row");
+  root.removeProperty("--qr");
+  const overflow = () => document.documentElement.scrollHeight - window.innerHeight;
+  const qr = document.querySelector(".join-panel img");
+  if (qr) {
+    if (overflow() > 0) root.setProperty("--qr", `${Math.max(180, qr.offsetHeight - overflow())}px`);
+  } else if (document.querySelector(".mat")) {
+    for (let row = 76; overflow() > 0 && row > 34; ) {
+      row = Math.max(34, row - Math.max(1, overflow() / state.slots.length));
+      root.setProperty("--row", `${row}px`);
+    }
+  }
 }
 window.addEventListener("resize", fitRows);
 
+function statusText() {
+  if (state.slots.length < 2) return "";
+  return {
+    guesses: "Talk it over, then bet on the best guess",
+    bet: "Place your bets",
+    closed: state.needsAnswer ? "Bets are closed. Look up the answer and enter it below." : "Bets are closed",
+  }[state.phase] || "";
+}
+
 function playerHTML(p) {
   const delta = state.results?.scores[p.id]?.delta;
+  const canManage = ["lobby", "results"].includes(state.phase); // hidden mid-round to save space
   const ready = state.phase === "guess" && p.guessed;
   return `<li class="${p.online ? "" : "offline"} ${ready ? "ready" : ""}">
     <span class="tag color-${p.color}">${ready ? "✓ " : ""}${esc(p.name)}</span>
     <b>${p.score}</b>
     ${delta ? `<em class="${delta > 0 ? "up" : "down"}">${signed(delta)}</em>` : ""}
-    <button data-host="${p.id}" class="star" aria-pressed="${p.host}" title="${p.host ? "Stop hosting from this phone" : "Host from this phone"}"
+    ${canManage ? `<button data-host="${p.id}" class="star" aria-pressed="${p.host}" title="${p.host ? "Stop hosting from this phone" : "Host from this phone"}"
       aria-label="${p.host ? `Stop ${esc(p.name)} hosting` : `Make ${esc(p.name)} a host`}">${p.host ? "★" : "☆"}</button>
-    <button data-kick="${p.id}" title="Remove player" aria-label="Remove ${esc(p.name)}">×</button>
+    <button data-kick="${p.id}" title="Remove player" aria-label="Remove ${esc(p.name)}">×</button>` : ""}
   </li>`;
 }
 
@@ -73,23 +95,18 @@ function stageHTML() {
       <p>Closest without going over wins.</p>`;
   }
   if (phase === "final") {
-    return `<ol class="final">${ranked(players).map((p) =>
+    return `<ol class="final ${players.length > 7 ? "long" : ""}">${ranked(players).map((p) =>
       `<li class="${placeOf(players, p) === 1 ? "first" : ""}"><span>${placeOf(players, p)}</span>
         <span>${esc(p.name)}</span><b>${p.score}</b></li>`).join("")}</ol>`;
   }
   if (slots.length < 2) return `<p class="status">Nobody guessed. Try a different question.</p>`;
 
-  const status = {
-    guesses: "Talk it over, then bet on the best guess.",
-    bet: "Place your bets",
-    closed: state.needsAnswer ? "Bets are closed. Look up the answer and enter it below." : "Bets are closed",
-    results: results && `Answer: <strong>${formatNumber(results.answer, question)}</strong>`,
-  }[phase];
   // The arrow runs beside the guesses only, not the "too high" row above them.
   const arrow = slots.length > 2
     ? `<div class="arrow" style="grid-row: 2 / span ${slots.length - 1}"><span>Lower</span><i></i><span>Higher</span></div>`
     : "";
-  return `<p class="status">${status}</p><div class="mat">${arrow}${slots.map((slot, i) => {
+  const answer = results ? `<p class="status">Answer: <strong>${formatNumber(results.answer, question)}</strong></p>` : "";
+  return `${answer}<div class="mat">${arrow}${slots.map((slot, i) => {
     const bets = players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
       `<li class="color-${p.color}">${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));
     const outcome = results ? (results.winner === i ? "winner" : "loser") : "";
