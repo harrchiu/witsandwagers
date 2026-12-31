@@ -80,7 +80,7 @@ function stageHTML() {
     const outcome = results ? (results.winner === i ? "winner" : "loser") : "";
     return `<section class="slot ${outcome}">
       <span class="odds">${slot.payout}:1</span>
-      <strong class="${slot.value === null ? "words" : ""}">${slot.value === null ? "All guesses are too high" : formatNumber(slot.value, question)}</strong>
+      <strong class="${slot.value === null ? "words" : ""}">${slot.value === null ? "All guesses are too high" : fitNumber(slot.value, question)}</strong>
       <small>${esc(slot.by.join(", "))}</small>
       <ul>${bets.join("")}</ul>
     </section>`;

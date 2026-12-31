@@ -62,11 +62,11 @@ function render() {
   if (phase === "lobby") {
     html = `<h1>You're in!</h1><p>${player.host ? "Start the game when everyone has joined." : "Watch the big screen. The host will start the game."}</p>`;
   } else if (phase === "guess" && !editingGuess) {
-    html = `<p>Your guess</p><p class="big">${formatNumber(you.guess, question)}</p>
+    html = `<p>Your guess</p><p class="big">${fitNumber(you.guess, question)}</p>
       <button data-change>Change it</button>`;
   } else if (phase === "guesses") {
     html = state.slots.length > 1
-      ? `<h1>Guesses are in</h1><p>Betting opens soon. Who do you trust?</p>`
+      ? `<h1>Guesses are in</h1><p>Betting opens soon.</p>`
       : `<h1>Nobody guessed</h1><p>A new question is on its way.</p>`;
   } else if (phase === "closed") {
     html = `<h1>Bets are closed</h1>${state.needsAnswer ? "<p>The host is looking up the answer.</p>" : ""}${betSummary(player)}`;
@@ -90,11 +90,11 @@ function slotLabel(index) {
 
 // Inside of a guess row: odds, the guess, who wrote it, and this player's chips.
 function slotRowHTML(index, bets, color) {
-  const { payout, by } = state.slots[index];
+  const { value, payout, by } = state.slots[index];
   const placed = bets.map((bet, i) => bet?.slot !== index ? "" :
     `<span class="chip color-${color}">${i + 1}</span>${bet.extra ? `<small class="extra">+${bet.extra}</small>` : ""}`);
   return `<span class="odds">${payout}:1</span>
-    <span class="value">${slotLabel(index)}<small>${esc(by.join(", "))}</small></span>
+    <span class="value">${value === null ? slotLabel(index) : fitNumber(value, state.question)}<small>${esc(by.join(", "))}</small></span>
     <span class="placed">${placed.join("")}</span>`;
 }
 
@@ -108,11 +108,10 @@ function betSummary(player) {
 function resultHTML(player) {
   const { answer, scores, winner } = state.results;
   const r = scores[player.id] || { bonus: 0, delta: 0 };
-  const answerText = formatNumber(answer, state.question);
   const why = winner === 0
     ? "Every guess was over, so “All guesses are too high” wins."
     : `${slotLabel(winner)} wins: the closest guess without going over.`;
-  return `<div><p>The answer</p><p class="big">${answerText}</p></div>
+  return `<div><p>The answer</p><p class="big">${fitNumber(answer, state.question)}</p></div>
     <p>${why}</p>
     <div class="slot-list">${state.slots.map((_, i) => `
       <div class="slot-row ${i === winner ? "winner" : "loser"}">

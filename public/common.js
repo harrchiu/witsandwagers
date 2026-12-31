@@ -19,6 +19,14 @@ function formatNumber(value, question) {
   return value.toLocaleString("en-US", { useGrouping: !isYear(question), maximumFractionDigits: 6 });
 }
 
+// A number on one line that shrinks when it's too long for its box.
+function fitNumber(value, question) {
+  const text = formatNumber(value, question);
+  const digits = text.replace(/[,.]/g, "").length;
+  const length = digits + (text.length - digits) / 2; // commas and points are narrow
+  return `<span class="fit" style="--length: ${length}"><span>${text}</span></span>`;
+}
+
 function parseNumber(text) {
   const clean = text.replace(/[,\s]/g, "");
   return clean && Number.isFinite(Number(clean)) ? Number(clean) : null;

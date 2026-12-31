@@ -59,6 +59,9 @@ button:disabled { opacity: .5; cursor: default; }
 input { padding: 10px 14px; border: 2px solid transparent; background: var(--card); color: var(--ink); }
 .error { color: #ffd0cb; }
 .error:empty { display: none; }
+/* Bold digits are about 0.66em wide, so this is the largest size that fits. */
+.fit { display: block; container-type: inline-size; }
+.fit > span { font-size: min(1em, calc(100cqi / (var(--length) * 0.66))); white-space: nowrap; }
 .odds { color: var(--red); font-weight: 700; }
 
 /* One color per player, used for their name and their bets. */
