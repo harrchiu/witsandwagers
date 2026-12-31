@@ -13,6 +13,7 @@ const ROUNDS = Number(process.env.ROUNDS) || 7;
 const GUESS_SECONDS = Number(process.env.GUESS_SECONDS) || 30;
 const COLORS = 12; // matches the .color-N classes in styles.css
 const GRACE_MS = 700; // lets last-instant submissions arrive over Wi-Fi
+const AWAY_MS = 5000; // how long a phone can drop out before guessing stops waiting for it
 
 const hostToken = crypto.randomBytes(8).toString("hex");
 const app = express();
@@ -30,8 +31,14 @@ const players = new Map();
 let nextPlayerId = 1;
 
 // Phases: lobby -> guess -> guesses -> bet -> closed -> results -> (guess | final)
-const game = { phase: "lobby", round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
+// `step` goes up with every new phase or question. Clients send it back, so a
+// late or repeated message meant for an earlier step is ignored.
+const game = { phase: "lobby", step: 0, round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
 clearRound();
+
+// Phones asking to take over an offline player's seat: request id -> { socket, key, playerId }
+const seatRequests = new Map();
+let nextRequestId = 1;
 
 let timer = null;
 let deck = [];
@@ -48,6 +55,7 @@ function clearRound() {
     question: null,
     answer: null, // stays null until reveal when the host answers later
     guesses: {}, // player id -> number
+    editing: new Set(), // ids of players changing a guess; the old one counts if time runs out
     slots: [],
     bets: {}, // player id -> [{ slot, extra }]
     results: null,
@@ -70,6 +78,7 @@ function drawQuestion() {
 
 function setPhase(phase, seconds, onTimeout) {
   clearTimeout(timer);
+  if (phase !== game.phase) game.step++;
   game.phase = phase;
   game.endsAt = seconds ? Date.now() + seconds * 1000 : null;
   if (seconds) timer = setTimeout(onTimeout, seconds * 1000 + GRACE_MS);
@@ -80,6 +89,7 @@ function startQuestion({ question, answer }) {
   clearRound();
   game.question = question;
   game.answer = answer;
+  game.step++;
   setPhase("guess", GUESS_SECONDS, endGuessing);
 }
 
@@ -109,8 +119,31 @@ function reveal() {
   setPhase("results");
 }
 
-function everyoneGuessed() {
-  return [...players.values()].every((p) => !p.sockets.size || p.id in game.guesses);
+// Ends guessing once nobody is left to wait for.
+function endGuessingIfDone() {
+  if (game.phase !== "guess" || !Object.keys(game.guesses).length) return false;
+  const waiting = [...players.values()].some((p) => {
+    const away = !p.sockets.size && Date.now() - p.leftAt >= AWAY_MS;
+    return !away && (!(p.id in game.guesses) || (p.sockets.size && game.editing.has(p.id)));
+  });
+  if (!waiting) endGuessing();
+  return !waiting;
+}
+
+// ---------- Seats ----------
+
+function connectSeat(player, socket) {
+  player.sockets.add(socket.id);
+  // The owner is back, so nobody else can have the seat.
+  dropRequests((r) => r.playerId === player.id, "That name is taken.");
+}
+
+function dropRequests(matches, message) {
+  for (const [id, request] of seatRequests) {
+    if (!matches(request)) continue;
+    seatRequests.delete(id);
+    if (message) request.socket.emit("seat-refused", message);
+  }
 }
 
 // Only the laptop's host screen can do these; host phones can do the rest.
@@ -124,7 +157,8 @@ const hostActions = {
     if (!players.size || game.round >= ROUNDS) return;
     let question = drawQuestion;
     if (custom) {
-      const text = String(custom.question || "").trim().slice(0, 300);
+      if (typeof custom.question !== "string") return;
+      const text = custom.question.trim().slice(0, 300);
       if (!text || (custom.answer !== null && !Number.isFinite(custom.answer))) return;
       question = () => ({ question: text, answer: custom.answer });
     }
@@ -186,10 +220,34 @@ const hostActions = {
       players.delete(key);
       delete game.guesses[id];
       delete game.bets[id];
+      dropRequests((r) => r.playerId === id, "That player was removed. Join again.");
     }
+    if (!endGuessingIfDone()) broadcast();
+  },
+  allowSeat(id) {
+    const request = seatRequests.get(id);
+    if (!request) return;
+    const [oldKey, player] = [...players].find(([, p]) => p.id === request.playerId);
+    players.delete(oldKey);
+    players.set(request.key, player);
+    seatRequests.delete(id);
+    connectSeat(player, request.socket);
+    broadcast();
+  },
+  refuseSeat(id) {
+    const request = seatRequests.get(id);
+    if (!request) return;
+    dropRequests((r) => r === request, "The host said no. Use a different name.");
     broadcast();
   },
 };
+
+// `step` is what the sender was looking at. If the game has moved on, ignore it.
+function runHostAction(action, data, step) {
+  if (typeof action !== "string" || !Object.hasOwn(hostActions, action)) return;
+  if (step != null && step !== game.step) return;
+  hostActions[action](data);
+}
 
 // ---------- Sending state ----------
 
@@ -198,6 +256,7 @@ const hostActions = {
 function publicState() {
   return {
     phase: game.phase,
+    step: game.step,
     round: game.round,
     rounds: ROUNDS,
     betSeconds: game.betSeconds,
@@ -217,8 +276,12 @@ function publicState() {
       host: p.host,
       score: p.score,
       online: p.sockets.size > 0,
-      guessed: p.id in game.guesses,
+      guessed: p.id in game.guesses && !game.editing.has(p.id),
       bets: game.bets[p.id] || [],
+    })),
+    seatRequests: [...seatRequests].map(([id, r]) => ({
+      id,
+      name: [...players.values()].find((p) => p.id === r.playerId).name,
     })),
     results: game.results,
   };
@@ -231,7 +294,7 @@ function broadcast() {
 
 function sendState(socket, state = publicState()) {
   const p = players.get(socket.data.key);
-  const you = p ? { id: p.id, guess: game.guesses[p.id] ?? null } : null;
+  const you = p ? { id: p.id, guess: game.guesses[p.id] ?? null, editing: game.editing.has(p.id) } : null;
   socket.emit("state", { ...state, you });
 }
 
@@ -242,9 +305,7 @@ io.on("connection", (socket) => {
 
   if (token !== undefined) {
     if (token !== hostToken) return socket.emit("bad-token");
-    socket.on("host", (action, data) => {
-      if (Object.hasOwn(hostActions, action)) hostActions[action](data);
-    });
+    socket.on("host", runHostAction);
     joinOptions().then((options) => socket.emit("join-options", options));
     return sendState(socket);
   }
@@ -253,7 +314,7 @@ io.on("connection", (socket) => {
   socket.data.key = key;
   const me = () => players.get(key);
   if (me()) {
-    me().sockets.add(socket.id);
+    connectSeat(me(), socket);
     broadcast();
   } else {
     sendState(socket);
@@ -261,46 +322,62 @@ io.on("connection", (socket) => {
 
   socket.on("join", (rawName, reply) => {
     if (typeof reply !== "function" || me()) return;
-    const name = String(rawName || "").trim().slice(0, 16);
+    const name = typeof rawName === "string" ? rawName.trim().slice(0, 16) : "";
     if (!name) return reply("Enter a name.");
-    const match = [...players].find(([, p]) => p.name.toLowerCase() === name.toLowerCase());
+    dropRequests((r) => r.key === key);
+    const match = [...players.values()].find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (match) {
-      // Someone who lost their saved key can take their old seat back.
-      const [oldKey, old] = match;
-      if (old.sockets.size) return reply("That name is taken.");
-      players.delete(oldKey);
-      players.set(key, old);
-    } else {
-      players.set(key, { id: nextPlayerId++, name, color: pickColor(), host: false, score: 0, sockets: new Set() });
+      // Someone on a new phone can have their old seat back, if the host agrees.
+      if (match.sockets.size) reply("That name is taken.");
+      else {
+        seatRequests.set(nextRequestId++, { socket, key, playerId: match.id });
+        reply(`${match.name} is already playing. If that's you, ask the host to let you in. If not, use a different name.`);
+      }
+      return broadcast();
     }
+    players.set(key, { id: nextPlayerId++, name, color: pickColor(), host: false, score: 0, sockets: new Set() });
     me().sockets.add(socket.id);
     reply(null);
     broadcast();
   });
 
-  socket.on("host", (action, data) => {
-    if (!me()?.host || laptopOnly.includes(action)) return;
-    if (Object.hasOwn(hostActions, action)) hostActions[action](data);
+  socket.on("host", (action, data, step) => {
+    if (me()?.host && !laptopOnly.includes(action)) runHostAction(action, data, step);
   });
 
-  socket.on("guess", (value) => {
-    if (game.phase !== "guess" || !me() || !Number.isFinite(value)) return;
+  const stale = (step) => step != null && step !== game.step;
+
+  socket.on("guess", (value, step) => {
+    if (game.phase !== "guess" || stale(step) || !me() || !Number.isFinite(value)) return;
     game.guesses[me().id] = value;
-    if (everyoneGuessed()) endGuessing();
-    else broadcast();
+    game.editing.delete(me().id);
+    if (!endGuessingIfDone()) broadcast();
   });
 
-  // Bets can change freely until time runs out or the host closes them.
-  socket.on("bets", (bets) => {
-    if (game.phase !== "bet" || !me()) return;
-    if (!validBets(bets, game.slots.length, me().score)) return;
-    game.bets[me().id] = bets.map(({ slot, extra }) => ({ slot, extra }));
+  // Keeps guessing open while a player changes their guess.
+  socket.on("edit-guess", (step) => {
+    if (game.phase !== "guess" || stale(step) || !me() || !(me().id in game.guesses)) return;
+    game.editing.add(me().id);
     broadcast();
   });
 
+  // Bets can change freely until time runs out or the host closes them.
+  // The reply tells the phone its latest bets were handled, whether or not they were valid.
+  socket.on("bets", (bets, step, reply) => {
+    if (game.phase === "bet" && !stale(step) && me() && validBets(bets, game.slots.length, me().score)) {
+      game.bets[me().id] = bets.map(({ slot, extra }) => ({ slot, extra }));
+      broadcast();
+    }
+    if (typeof reply === "function") reply();
+  });
+
   socket.on("disconnect", () => {
-    if (!me()) return;
-    me().sockets.delete(socket.id);
+    dropRequests((r) => r.socket === socket);
+    const player = me();
+    if (player?.sockets.delete(socket.id) && !player.sockets.size) {
+      player.leftAt = Date.now();
+      setTimeout(endGuessingIfDone, AWAY_MS + 50);
+    }
     broadcast();
   });
 });

@@ -21,40 +21,74 @@ socket.on("state", (next) => {
 socket.on("disconnect", () => ($("round").textContent = "Server disconnected"));
 
 function render() {
-  const { phase, round, rounds, players, slots } = state;
+  const { phase, round, rounds, players } = state;
   $("round").textContent = round ? `Question ${round} of ${rounds}` : "Wits & Wagers";
   const join = joinOptions[joinChoice];
   $("join-url").textContent = phase !== "lobby" && join ? `Join: ${join.url.replace("http://", "")}` : "";
   $("question").textContent = phase === "lobby" ? "Join on your phone" : phase === "final" ? "Final scores" : state.question;
 
   $("status").textContent = statusText();
-  document.body.classList.toggle("crowded", slots.length >= 7 && phase !== "final");
 
   setHTML($("stage"), stageHTML());
   setHTML($("players"), phase === "final" ? "" : ranked(players).map(playerHTML).join(""));
   $("phone-hint").hidden = !(phase === "lobby" && players.length && !players.some((p) => p.host));
   renderControls();
-  fitRows();
+  fitScreen();
 }
 
-// Shrinks the guess rows (or the lobby QR code) just enough for the whole page
-// to fit on screen. Repeats because rows with many bets can wrap and stay tall.
-function fitRows() {
-  const root = document.body.style;
-  root.removeProperty("--row");
-  root.removeProperty("--qr");
-  const overflow = () => document.documentElement.scrollHeight - window.innerHeight;
-  const qr = document.querySelector(".join-panel img");
-  if (qr) {
-    if (overflow() > 0) root.setProperty("--qr", `${Math.max(180, qr.offsetHeight - overflow())}px`);
-  } else if (document.querySelector(".mat")) {
-    for (let row = 76; overflow() > 0 && row > 34; ) {
-      row = Math.max(34, row - Math.max(1, overflow() / state.slots.length));
-      root.setProperty("--row", `${row}px`);
+// Sizes everything from the window. The top bar and footer always stay on
+// screen; the question and the rows below it grow into the space that's left.
+function fitScreen() {
+  if (!state) return;
+  const main = document.querySelector("main");
+  const mat = document.querySelector(".mat");
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const set = (name, px) => document.body.style.setProperty(name, `${px}px`);
+  // Sets `name` to the biggest size up to `max` that still fits.
+  const grow = (name, min, max, fits) => {
+    set(name, max);
+    if (fits()) return max;
+    for (let i = 0; i < 9; i++) {
+      const middle = (min + max) / 2;
+      set(name, middle);
+      if (fits()) min = middle;
+      else max = middle;
     }
+    set(name, min);
+    return min;
+  };
+  if (mat) mat.style.height = "";
+
+  // Everything scales from this. Narrow windows wrap text before it gets tiny.
+  const unit = Math.max(8, Math.min(height / 36, Math.max(width / 65, 16)));
+  const bars = () => document.querySelector("header").offsetHeight + document.querySelector("footer").offsetHeight;
+  grow("--page", 8, unit, () => bars() <= height * 0.4);
+
+  const mainFits = () => main.scrollHeight <= main.clientHeight;
+  const isLobby = state.phase === "lobby";
+  const rows = mat || document.querySelector(".final");
+  let size;
+  // On a crowded board the question gives up space until the rows are readable.
+  for (const scale of rows ? [2.4, 2, 1.7, 1.4, 1.2] : [2.4]) {
+    set("--content", 8);
+    grow("--question", 10, unit * scale, () => $("question").offsetHeight <= main.clientHeight * (rows ? 0.27 : 0.45));
+    size = grow("--content", isLobby ? 80 : 10, isLobby ? height * 0.52 : Math.max(10, unit * 1.45), mainFits);
+    if (size >= unit * 1.15) break;
+  }
+
+  // Spread the rows over any space left, up to a comfortable row height.
+  if (mat) {
+    const used = [...main.children].reduce((sum, el) => sum + el.offsetHeight, 0);
+    const style = getComputedStyle(main);
+    const free = main.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.rowGap) - used;
+    const target = Math.min(mat.offsetHeight + free, state.slots.length * size * 2.6);
+    if (target > mat.offsetHeight) mat.style.height = `${Math.floor(target)}px`;
   }
 }
-window.addEventListener("resize", fitRows);
+window.addEventListener("resize", fitScreen);
+// Catches the footer changing by itself, such as opening "Ask your own question".
+new ResizeObserver(fitScreen).observe(document.querySelector("footer"));
 
 function statusText() {
   if (state.slots.length < 2) return "";
@@ -95,7 +129,7 @@ function stageHTML() {
       <p>Closest without going over wins.</p>`;
   }
   if (phase === "final") {
-    return `<ol class="final ${players.length > 7 ? "long" : ""}">${ranked(players).map((p) =>
+    return `<ol class="final">${ranked(players).map((p) =>
       `<li class="${placeOf(players, p) === 1 ? "first" : ""}"><span>${placeOf(players, p)}</span>
         <span>${esc(p.name)}</span><b>${p.score}</b></li>`).join("")}</ol>`;
   }
@@ -105,7 +139,7 @@ function stageHTML() {
   const arrow = slots.length > 2
     ? `<div class="arrow" style="grid-row: 2 / span ${slots.length - 1}"><span>Lower</span><i></i><span>Higher</span></div>`
     : "";
-  const answer = results ? `<p class="status">Answer: <strong>${formatNumber(results.answer, question)}</strong></p>` : "";
+  const answer = results ? `<p class="status answer">Answer: <strong>${formatNumber(results.answer, question)}</strong></p>` : "";
   return `${answer}<div class="mat">${arrow}${slots.map((slot, i) => {
     const bets = players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
       `<li class="color-${p.color}">${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));

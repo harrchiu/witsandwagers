@@ -1,6 +1,7 @@
 // Host controls, shared by the big screen and any phone made host.
 // Uses the page's `socket` and `state`.
 $("host-controls").innerHTML = `
+  <div id="seat-requests"></div>
   <form id="answer-form" hidden>
     <input id="late-answer" placeholder="Correct answer" aria-label="Correct answer" inputmode="decimal" autocomplete="off">
     <button class="primary">Reveal answer</button>
@@ -25,10 +26,32 @@ $("host-controls").innerHTML = `
   </details>
 `;
 
+// New buttons appear where the last ones were, so they stay disabled for a
+// moment. Otherwise a double-click would press the next step's button too.
+const BUTTON_PAUSE_MS = 600;
+let pausedStep = null;
+let paused = false;
+let pauseTimer = null;
+function pauseOnNewStep() {
+  if (state.step === pausedStep) return;
+  pausedStep = state.step;
+  paused = true;
+  clearTimeout(pauseTimer);
+  pauseTimer = setTimeout(() => {
+    paused = false;
+    renderControls();
+  }, BUTTON_PAUSE_MS);
+}
+
 function renderControls() {
+  pauseOnNewStep();
   const { phase, round, rounds, players } = state;
   setHTML($("controls"), buttons().map(([action, label, primary]) =>
-    `<button data-action="${action}" class="${primary ? "primary" : ""}">${label}</button>`).join(""));
+    `<button data-action="${action}" class="${primary ? "primary" : ""}" ${paused ? "disabled" : ""}>${label}</button>`).join(""));
+  setHTML($("seat-requests"), state.seatRequests.map(({ id, name }) =>
+    `<p>Someone wants to rejoin as <b>${esc(name)}</b>
+      <button data-seat="allowSeat" data-id="${id}">Let them in</button>
+      <button data-seat="refuseSeat" data-id="${id}">No</button></p>`).join(""));
   const askAnswer = phase === "closed" && state.needsAnswer;
   if (askAnswer && $("answer-form").hidden) {
     $("answer-form").reset();
@@ -57,7 +80,12 @@ function buttons() {
 
 $("controls").addEventListener("click", (e) => {
   const button = e.target.closest("[data-action]");
-  if (button) socket.emit("host", button.dataset.action);
+  if (button) socket.emit("host", button.dataset.action, null, state.step);
+});
+
+$("seat-requests").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-seat]");
+  if (button) socket.emit("host", button.dataset.seat, Number(button.dataset.id));
 });
 
 $("bet-time").addEventListener("click", (e) => {
@@ -70,7 +98,7 @@ $("answer-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const answer = parseNumber($("late-answer").value);
   $("late-error").textContent = answer === null ? "Enter a number." : "";
-  if (answer !== null) socket.emit("host", "reveal", answer);
+  if (answer !== null) socket.emit("host", "reveal", answer, state.step);
 });
 
 $("custom-form").addEventListener("submit", (e) => {
@@ -80,7 +108,7 @@ $("custom-form").addEventListener("submit", (e) => {
   const missing = !later && answer === null;
   $("custom-error").textContent = missing ? "Enter a number, or choose “Ask, answer later”." : "";
   if (missing) return;
-  socket.emit("host", "next", { question: $("custom-question").value, answer });
+  socket.emit("host", "next", { question: $("custom-question").value, answer }, state.step);
   e.target.reset();
   $("custom").open = false;
 });

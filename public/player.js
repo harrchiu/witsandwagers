@@ -11,18 +11,38 @@ let phaseKey = null;
 let editingGuess = true;
 let bets = [null, null]; // one entry per betting chip: { slot, extra } or null
 let selected = 0;
+let lastGuess = null; // what this phone last submitted
+let betsSent = 0; // counts submissions, so only the reply to the newest one matters
+let betsHandled = 0;
 
 $("name").value = localStorage.getItem("name") || "";
-socket.on("connect", () => ($("offline").hidden = true));
+socket.on("connect", () => {
+  $("offline").hidden = true;
+  $("join-error").textContent = "";
+  // Bets sent just as the connection dropped may be lost, so send them again.
+  if (betsHandled !== betsSent) sendBets();
+});
+socket.on("seat-refused", (message) => ($("join-error").textContent = message));
 socket.on("disconnect", () => ($("offline").hidden = false));
 
 socket.on("state", (next) => {
+  const before = state;
   state = next;
-  const newPhase = `${state.phase}|${state.round}|${state.question}|${state.you?.id}`;
+  const newPhase = `${state.step}|${state.you?.id}`;
   if (newPhase !== phaseKey) {
     phaseKey = newPhase;
     enterPhase();
+  } else if (state.phase === "guess" && state.you) {
+    if (editingGuess) {
+      // Guessed in another tab on this phone.
+      if (before.you.guess === null && state.you.guess !== null) editingGuess = false;
+    } else if (state.you.guess === null) {
+      // The server doesn't have the guess (yet), so make sure it arrives.
+      state.you.guess = lastGuess;
+      socket.emit("guess", lastGuess, state.step);
+    }
   }
+  adoptBets();
   syncTimer(state.msLeft);
   render();
 });
@@ -31,11 +51,14 @@ const me = () => state.players.find((p) => p.id === state.you?.id);
 
 function enterPhase() {
   if (state.phase === "guess") {
-    $("guess").value = "";
+    const saved = state.you?.guess ?? null;
+    $("guess").value = saved === null ? "" : formatNumber(saved, state.question);
     $("guess-error").textContent = "";
-    editingGuess = state.you?.guess == null;
+    editingGuess = saved === null || state.you.editing;
+    lastGuess = saved;
   }
   if (state.phase === "bet" && me()) {
+    betsHandled = betsSent;
     bets = [me().bets[0] || null, me().bets[1] || null];
     selected = bets[0] && !bets[1] ? 1 : 0;
   }
@@ -180,8 +203,24 @@ function renderBetting(player) {
 }
 
 function sendBets() {
-  socket.emit("bets", bets.filter(Boolean));
+  const sent = ++betsSent;
+  socket.emit("bets", bets.filter(Boolean), state.step, () => {
+    if (sent !== betsSent) return;
+    betsHandled = sent;
+    adoptBets();
+    render();
+  });
   render();
+}
+
+// Shows what the server has, such as bets placed in another tab, unless this
+// phone's own latest change is still on its way.
+function adoptBets() {
+  if (state.phase !== "bet" || !me() || betsHandled !== betsSent) return;
+  const saved = me().bets;
+  if (JSON.stringify(saved) === JSON.stringify(bets.filter(Boolean))) return;
+  bets = [saved[0] || null, saved[1] || null];
+  if (bets[selected] && !bets[1 - selected]) selected = 1 - selected;
 }
 
 $("slots").addEventListener("click", (e) => {
@@ -222,7 +261,8 @@ function submitGuess() {
   const value = parseNumber($("guess").value);
   $("guess-error").textContent = value === null ? "Enter a number." : "";
   if (value === null) return;
-  socket.emit("guess", value);
+  lastGuess = value;
+  socket.emit("guess", value, state.step);
   state.you.guess = value;
   editingGuess = false;
   $("guess").blur();
@@ -237,6 +277,7 @@ $("guess-form").addEventListener("submit", (e) => {
 $("message").addEventListener("click", (e) => {
   if (!e.target.closest("[data-change]")) return;
   editingGuess = true;
+  socket.emit("edit-guess", state.step);
   render();
   $("guess").focus();
 });

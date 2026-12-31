@@ -49,3 +49,4 @@ next to your name on the host screen. Host controls appear on your phone and you
 - Guest networks often block devices from seeing each other. Use another network or a hotspot.
 
 Scores live in memory, so stopping the server ends the game. Refreshing a phone does not.
+If someone switches phones, they join with the same name and the host taps "Let them in".
