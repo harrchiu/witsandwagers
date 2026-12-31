@@ -30,7 +30,7 @@ const players = new Map();
 let nextPlayerId = 1;
 
 // Phases: lobby -> guess -> guesses -> bet -> closed -> results -> (guess | final)
-const game = { phase: "lobby", round: 0, betSeconds: Number(process.env.BET_SECONDS) || 20 };
+const game = { phase: "lobby", round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
 clearRound();
 
 let timer = null;
