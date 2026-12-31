@@ -89,8 +89,11 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .player #question:empty { display: none; }
 #message { display: grid; gap: 12px; }
 #message .big { font-size: 2.6rem; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.breakdown li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#betting, #slots, #my-chips { display: grid; gap: 8px; }
+.breakdown li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.breakdown small { display: block; opacity: .85; }
+.breakdown b { white-space: nowrap; }
+.breakdown .total { border-bottom: 0; color: var(--gold); font-weight: 700; }
+#betting, #slots, #my-chips, .slot-list { display: grid; gap: 8px; }
 .chip-card { border: 2px solid var(--line); border-radius: 10px; }
 .chip-card.selected { border-color: var(--gold); }
 .chip-card .pick { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; }
@@ -108,6 +111,8 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .stepper button { flex: 1; padding: 0; }
 .stepper span { flex: 1.8; font-size: .9rem; text-align: center; white-space: nowrap; }
 .slot-row {
+  padding: 8px 16px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -117,6 +122,10 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
   text-align: left;
 }
 .slot-row .value { flex: 1; min-width: 0; font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+.slot-row .placed { display: flex; align-items: center; gap: 4px; }
+.slot-row.winner { outline: 4px solid var(--gold); }
+.slot-row.loser { background: #b9c4bb; color: #3c4a41; }
+.slot-row.loser .odds { color: inherit; }
 .slot-row small { display: block; font-size: .8rem; font-weight: 400; }
 
 #host-panel { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }

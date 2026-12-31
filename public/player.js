@@ -88,6 +88,16 @@ function slotLabel(index) {
   return slot.value === null ? "All too high" : formatNumber(slot.value, state.question);
 }
 
+// Inside of a guess row: odds, the guess, who wrote it, and this player's chips.
+function slotRowHTML(index, bets, color) {
+  const { payout, by } = state.slots[index];
+  const placed = bets.map((bet, i) => bet?.slot !== index ? "" :
+    `<span class="chip color-${color}">${i + 1}</span>${bet.extra ? `<small class="extra">+${bet.extra}</small>` : ""}`);
+  return `<span class="odds">${payout}:1</span>
+    <span class="value">${slotLabel(index)}<small>${esc(by.join(", "))}</small></span>
+    <span class="placed">${placed.join("")}</span>`;
+}
+
 function betSummary(player) {
   if (!player.bets.length) return "<p>You didn't bet this round.</p>";
   return player.bets
@@ -96,15 +106,44 @@ function betSummary(player) {
 }
 
 function resultHTML(player) {
-  const { answer, scores } = state.results;
-  const r = scores[player.id] || { bonus: 0, won: 0, lost: 0, delta: 0 };
-  const lines = [];
-  if (r.bonus) lines.push(`<li>Winning guess <b>+${r.bonus}</b></li>`);
-  if (r.won) lines.push(`<li>Winning bets <b>+${r.won}</b></li>`);
-  if (r.lost) lines.push(`<li>Lost chips <b>−${r.lost}</b></li>`);
-  return `<p>The answer</p><p class="big">${formatNumber(answer, state.question)}</p>
+  const { answer, scores, winner } = state.results;
+  const r = scores[player.id] || { bonus: 0, delta: 0 };
+  const answerText = formatNumber(answer, state.question);
+  const why = winner === 0
+    ? "Every guess was over, so “All too high” wins."
+    : `${slotLabel(winner)} wins: the closest guess without going over.`;
+  return `<div><p>The answer</p><p class="big">${answerText}</p></div>
+    <p>${why}</p>
+    <div class="slot-list">${state.slots.map((_, i) => `
+      <div class="slot-row ${i === winner ? "winner" : "loser"}">
+        ${slotRowHTML(i, player.bets, player.color)}
+      </div>`).join("")}</div>
     <h1>${r.delta ? `${signed(r.delta)} this round` : "No change this round"}</h1>
-    <ul class="breakdown">${lines.join("")}</ul>`;
+    <ul class="breakdown">${resultLines(player, winner, r.bonus).map(([text, detail, amount]) =>
+      `<li><span>${text}<small>${detail}</small></span><b>${signed(amount)}</b></li>`).join("")}
+      <li class="total"><span>You now have</span><b>${chips(player.score)}</b></li></ul>`;
+}
+
+// One line per thing that changed (or didn't change) the player's score.
+function resultLines(player, winner, bonus) {
+  const lines = [];
+  const { guess } = state.you;
+  if (bonus) lines.push([`Your guess, ${slotLabel(winner)}, won`, "Bonus for the winning guess", bonus]);
+  else if (guess != null) lines.push([`Your guess, ${formatNumber(guess, state.question)}, didn't win`, "No bonus", 0]);
+  else lines.push(["You didn't guess", "No bonus", 0]);
+
+  player.bets.forEach(({ slot, extra }, i) => {
+    const { payout } = state.slots[slot];
+    const name = `Chip ${i + 1} on ${slotLabel(slot)}`;
+    if (slot === winner) {
+      const stake = extra ? `(1 chip + ${extra} extra) × ${payout}` : `1 chip × ${payout}`;
+      lines.push([`${name} won`, stake, (1 + extra) * payout]);
+    } else {
+      lines.push([`${name} lost`, extra ? `Lost ${extra} extra, betting chip comes back` : "Betting chip comes back", -extra]);
+    }
+  });
+  if (!player.bets.length) lines.push(["You didn't bet", "", 0]);
+  return lines;
 }
 
 // ---------- Betting ----------
@@ -133,11 +172,9 @@ function renderBetting(player) {
   $("hint").textContent = `Tap a guess to place chip ${selected + 1}.` +
     (player.score > 0 ? ` ${chips(spare)} left to add.` : "");
 
-  setHTML($("slots"), state.slots.map((slot, i) => `
+  setHTML($("slots"), state.slots.map((_, i) => `
     <button class="slot-row" data-slot="${i}">
-      <span class="odds">${slot.payout}:1</span>
-      <span class="value">${slotLabel(i)}<small>${esc(slot.by.join(", "))}</small></span>
-      <span>${bets.map((b, c) => (b?.slot === i ? `<span class="chip color-${player.color}">${c + 1}</span>` : "")).join("")}</span>
+      ${slotRowHTML(i, bets, player.color)}
     </button>`).join(""));
 }
 
