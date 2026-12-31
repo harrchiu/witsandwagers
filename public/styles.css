@@ -6,7 +6,6 @@
   --ink: #1d2a22;
   --gold: #ffcf4a;
   --red: #c8372d;
-  --blue: #2563b8;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -62,6 +61,21 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .error:empty { display: none; }
 .odds { color: var(--red); font-weight: 700; }
 
+/* One color per player, used for their name and their bets. */
+.color-0 { background: #c8372d; color: #fff; }
+.color-1 { background: #2563b8; color: #fff; }
+.color-2 { background: #f5d033; color: #1d2a22; }
+.color-3 { background: #7b3fa0; color: #fff; }
+.color-4 { background: #f28c28; color: #1d2a22; }
+.color-5 { background: #0f7c7a; color: #fff; }
+.color-6 { background: #f58ac0; color: #1d2a22; }
+.color-7 { background: #7a4a24; color: #fff; }
+.color-8 { background: #7cc8f2; color: #1d2a22; }
+.color-9 { background: #1b2a5e; color: #fff; }
+.color-10 { background: #9ad13c; color: #1d2a22; }
+.color-11 { background: #5c5f66; color: #fff; }
+.tag { padding: 2px 12px; border: 2px solid #ffffffb0; border-radius: 99px; }
+
 /* ---------- Phones ---------- */
 .player main { width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 16px 32px; }
 .player header { position: sticky; top: 0; z-index: 1; }
@@ -87,12 +101,9 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
   height: 30px;
   border: 3px dashed #fff;
   border-radius: 50%;
-  color: #fff;
   font-size: .85rem;
   font-weight: 700;
 }
-.chip.c0 { background: var(--red); }
-.chip.c1 { background: var(--blue); }
 .stepper { display: flex; align-items: center; gap: 4px; padding: 0 8px 8px; }
 .stepper button { flex: 1; padding: 0; }
 .stepper span { flex: 1.8; font-size: .9rem; text-align: center; white-space: nowrap; }
@@ -146,7 +157,7 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .slot strong.words { font-size: 1.05em; }
 .slot small { font-size: .75em; overflow-wrap: anywhere; }
 .slot ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: auto; }
-.slot li { padding: 2px 10px; border-radius: 99px; background: var(--blue); color: #fff; font-size: .7em; }
+.slot li { padding: 2px 12px; border-radius: 99px; font-size: .85em; font-weight: 600; }
 .slot.winner { border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold); }
 .slot.loser { opacity: .5; }
 .final { width: min(640px, 100%); margin: 0 auto; }
@@ -154,7 +165,7 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 .final .first { background: var(--gold); color: var(--ink); border-radius: 10px; font-weight: 700; }
 footer { display: grid; gap: 14px; padding: 16px 32px 24px; background: var(--felt-dark); }
 #players { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-#players li { display: flex; align-items: center; gap: 10px; padding: 2px 4px 2px 14px; border: 2px solid var(--line); border-radius: 8px; }
+#players li { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 6px; border: 2px solid var(--line); border-radius: 8px; }
 #players li.ready { border-color: var(--gold); }
 #players li.offline { opacity: .5; }
 #players em { font-style: normal; font-weight: 700; }

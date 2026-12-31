@@ -61,7 +61,7 @@ function playerHTML(p) {
   const delta = state.results?.scores[p.id]?.delta;
   const ready = state.phase === "guess" && p.guessed;
   return `<li class="${p.online ? "" : "offline"} ${ready ? "ready" : ""}">
-    <span>${ready ? "✓ " : ""}${esc(p.name)}</span>
+    <span class="tag color-${p.color}">${ready ? "✓ " : ""}${esc(p.name)}</span>
     <b>${p.score}</b>
     ${delta ? `<em class="${delta > 0 ? "up" : "down"}">${signed(delta)}</em>` : ""}
     <button data-kick="${p.id}" title="Remove player" aria-label="Remove ${esc(p.name)}">×</button>
@@ -98,7 +98,7 @@ function stageHTML() {
   }[phase];
   return `<p class="status">${status}</p><div class="mat">${slots.map((slot, i) => {
     const bets = players.flatMap((p) => p.bets.filter((b) => b.slot === i).map((b) =>
-      `<li>${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));
+      `<li class="color-${p.color}">${esc(p.name)}${b.extra ? ` <b>+${b.extra}</b>` : ""}</li>`));
     const outcome = results ? (results.winner === i ? "winner" : "loser") : "";
     return `<section class="slot ${outcome}">
       <span class="odds">${slot.payout}:1</span>

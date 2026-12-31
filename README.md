@@ -15,7 +15,7 @@ If the laptop asks whether Node.js may accept incoming connections, allow it.
 ## Rules used
 
 - 7 questions, 30 seconds to guess, 20 seconds to bet. Guessing ends early once everyone has guessed.
-- Bets show live on the TV and can be changed until time runs out or the host closes them.
+- Each player gets a color, used for their name and bets. Bets show live on the TV and can be changed until time runs out or the host closes them.
 - Closest guess without going over wins. Everyone who wrote it gets 3 chips.
 - Payouts are 2:1 in the middle, rising to 5:1 at the edges. "All guesses too high" pays 6:1.
 - With an even number of different guesses, the 2:1 slot stays empty.

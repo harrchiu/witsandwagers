@@ -50,6 +50,7 @@ function render() {
 
   const { phase, question, you } = state;
   $("my-name").textContent = player.name;
+  $("my-name").className = `tag color-${player.color}`;
   $("my-score").textContent = chips(player.score);
   $("question").textContent = ["lobby", "final"].includes(phase) ? "" : question;
 
@@ -112,7 +113,7 @@ function renderBetting(player) {
   setHTML($("my-chips"), bets.map((bet, i) => `
     <div class="chip-card ${i === selected ? "selected" : ""}">
       <button class="pick" data-chip="${i}" aria-pressed="${i === selected}">
-        <span class="chip c${i}">${i + 1}</span>
+        <span class="chip color-${player.color}">${i + 1}</span>
         <span>${bet ? `${slotLabel(bet.slot)} (${state.slots[bet.slot].payout}:1)` : "Not placed"}</span>
       </button>
       ${bet && player.score > 0 ? `
@@ -133,7 +134,7 @@ function renderBetting(player) {
     <button class="slot-row" data-slot="${i}">
       <span class="odds">${slot.payout}:1</span>
       <span class="value">${slotLabel(i)}<small>${esc(slot.by.join(", "))}</small></span>
-      <span>${bets.map((b, c) => (b?.slot === i ? `<span class="chip c${c}">${c + 1}</span>` : "")).join("")}</span>
+      <span>${bets.map((b, c) => (b?.slot === i ? `<span class="chip color-${player.color}">${c + 1}</span>` : "")).join("")}</span>
     </button>`).join(""));
 }
 

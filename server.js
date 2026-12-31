@@ -11,6 +11,7 @@ const questions = require("./questions.json");
 const PORT = Number(process.env.PORT) || 3000;
 const ROUNDS = Number(process.env.ROUNDS) || 7;
 const GUESS_SECONDS = Number(process.env.GUESS_SECONDS) || 30;
+const COLORS = 12; // matches the .color-N classes in styles.css
 const GRACE_MS = 700; // lets last-instant submissions arrive over Wi-Fi
 
 const hostToken = crypto.randomBytes(8).toString("hex");
@@ -34,6 +35,13 @@ clearRound();
 
 let timer = null;
 let deck = [];
+
+// First color nobody is using. Past 12 players, colors repeat.
+function pickColor() {
+  const used = new Set([...players.values()].map((p) => p.color));
+  for (let i = 0; i < COLORS; i++) if (!used.has(i)) return i;
+  return players.size % COLORS;
+}
 
 function clearRound() {
   Object.assign(game, {
@@ -191,6 +199,7 @@ function publicState() {
     players: [...players.values()].map((p) => ({
       id: p.id,
       name: p.name,
+      color: p.color,
       score: p.score,
       online: p.sockets.size > 0,
       guessed: p.id in game.guesses,
@@ -247,7 +256,7 @@ io.on("connection", (socket) => {
       players.delete(oldKey);
       players.set(key, old);
     } else {
-      players.set(key, { id: nextPlayerId++, name, score: 0, sockets: new Set() });
+      players.set(key, { id: nextPlayerId++, name, color: pickColor(), score: 0, sockets: new Set() });
     }
     me().sockets.add(socket.id);
     reply(null);
