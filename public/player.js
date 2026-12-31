@@ -1,0 +1,212 @@
+// crypto.randomUUID needs HTTPS, so build the key from getRandomValues.
+let key = localStorage.getItem("key");
+if (!key) {
+  key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("key", key);
+}
+
+const socket = io({ auth: { key } });
+let state = null;
+let phaseKey = null;
+let editingGuess = true;
+let bets = [null, null]; // one entry per betting chip: { slot, extra } or null
+let selected = 0;
+let done = false;
+
+$("name").value = localStorage.getItem("name") || "";
+socket.on("connect", () => ($("offline").hidden = true));
+socket.on("disconnect", () => ($("offline").hidden = false));
+
+socket.on("state", (next) => {
+  state = next;
+  const newPhase = `${state.phase}|${state.round}|${state.question}|${state.you?.id}`;
+  if (newPhase !== phaseKey) {
+    phaseKey = newPhase;
+    enterPhase();
+  }
+  syncTimer(state.msLeft);
+  render();
+});
+
+const me = () => state.players.find((p) => p.id === state.you?.id);
+
+function enterPhase() {
+  if (state.phase === "guess") {
+    $("guess").value = "";
+    $("guess-error").textContent = "";
+    editingGuess = state.you?.guess == null;
+  }
+  if (state.phase === "bet" && me()) {
+    bets = [me().bets[0] || null, me().bets[1] || null];
+    selected = bets[0] && !bets[1] ? 1 : 0;
+    done = me().ready;
+  }
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  const player = me();
+  $("join").hidden = !!player;
+  $("game").hidden = $("bar").hidden = !player;
+  if (!player) return;
+
+  const { phase, question, you } = state;
+  $("my-name").textContent = player.name;
+  $("my-score").textContent = chips(player.score);
+  $("question").textContent = ["lobby", "final"].includes(phase) ? "" : question;
+
+  $("guess-form").hidden = !(phase === "guess" && editingGuess);
+  $("betting").hidden = phase !== "bet";
+  if (phase === "bet") renderBetting(player);
+
+  let html = "";
+  if (phase === "lobby") {
+    html = `<h1>You're in!</h1><p>Watch the big screen. The host will start the game.</p>`;
+  } else if (phase === "guess" && !editingGuess) {
+    html = `<p>Your guess</p><p class="big">${formatNumber(you.guess, question)}</p>
+      <button data-change>Change it</button>`;
+  } else if (phase === "guesses") {
+    html = state.slots.length > 1
+      ? `<h1>Guesses are in</h1><p>Betting opens soon. Who do you trust?</p>`
+      : `<h1>Nobody guessed</h1><p>A new question is on its way.</p>`;
+  } else if (phase === "closed") {
+    html = `<h1>Bets are closed</h1>${betSummary(player)}`;
+  } else if (phase === "results") {
+    html = resultHTML(player);
+  } else if (phase === "final") {
+    const place = placeOf(state.players, player);
+    html = `<h1>${place === 1 ? "You win!" : `You finished #${place}`}</h1>
+      <p class="big">${chips(player.score)}</p>`;
+  }
+  setHTML($("message"), html);
+}
+
+function slotLabel(index) {
+  const slot = state.slots[index];
+  return slot.value === null ? "All too high" : formatNumber(slot.value, state.question);
+}
+
+function betSummary(player) {
+  if (!player.bets.length) return "<p>You didn't bet this round.</p>";
+  return player.bets
+    .map((b) => `<p>${slotLabel(b.slot)} at ${state.slots[b.slot].payout}:1${b.extra ? `, with ${b.extra} extra` : ""}</p>`)
+    .join("");
+}
+
+function resultHTML(player) {
+  const { answer, scores } = state.results;
+  const r = scores[player.id] || { bonus: 0, won: 0, lost: 0, delta: 0 };
+  const lines = [];
+  if (r.bonus) lines.push(`<li>Winning guess <b>+${r.bonus}</b></li>`);
+  if (r.won) lines.push(`<li>Winning bets <b>+${r.won}</b></li>`);
+  if (r.lost) lines.push(`<li>Lost chips <b>−${r.lost}</b></li>`);
+  return `<p>The answer</p><p class="big">${formatNumber(answer, state.question)}</p>
+    <h1>${r.delta ? `${signed(r.delta)} this round` : "No change this round"}</h1>
+    <ul class="breakdown">${lines.join("")}</ul>`;
+}
+
+// ---------- Betting ----------
+
+const extraTotal = () => bets.reduce((sum, b) => sum + (b ? b.extra : 0), 0);
+
+function renderBetting(player) {
+  const spare = player.score - extraTotal();
+  setHTML($("my-chips"), bets.map((bet, i) => `
+    <div class="chip-card ${i === selected ? "selected" : ""}">
+      <button class="pick" data-chip="${i}" aria-pressed="${i === selected}">
+        <span class="chip c${i}">${i + 1}</span>
+        <span>${bet ? `${slotLabel(bet.slot)} (${state.slots[bet.slot].payout}:1)` : "Not placed"}</span>
+      </button>
+      ${bet && player.score > 0 ? `
+        <div class="stepper">
+          <button data-chip="${i}" data-add="-5" ${bet.extra ? "" : "disabled"}>−5</button>
+          <button data-chip="${i}" data-add="-1" ${bet.extra ? "" : "disabled"}>−1</button>
+          <span>+${bet.extra} extra</span>
+          <button data-chip="${i}" data-add="1" ${spare ? "" : "disabled"}>+1</button>
+          <button data-chip="${i}" data-add="5" ${spare ? "" : "disabled"}>+5</button>
+          <button data-chip="${i}" data-add="all" ${spare ? "" : "disabled"}>All</button>
+        </div>` : ""}
+    </div>`).join(""));
+
+  $("hint").textContent = `Tap a guess to place chip ${selected + 1}.` +
+    (player.score > 0 ? ` ${chips(spare)} left to add.` : "");
+
+  setHTML($("slots"), state.slots.map((slot, i) => `
+    <button class="slot-row" data-slot="${i}">
+      <span class="odds">${slot.payout}:1</span>
+      <span class="value">${slotLabel(i)}<small>${esc(slot.by.join(", "))}</small></span>
+      <span>${bets.map((b, c) => (b?.slot === i ? `<span class="chip c${c}">${c + 1}</span>` : "")).join("")}</span>
+    </button>`).join(""));
+
+  $("done").textContent = done ? "Waiting for others (you can still change)" : "Done betting";
+  $("done").disabled = done;
+}
+
+function sendBets(isDone) {
+  done = isDone;
+  socket.emit("bets", bets.filter(Boolean), done);
+  render();
+}
+
+$("slots").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-slot]");
+  if (!button) return;
+  bets[selected] = { slot: Number(button.dataset.slot), extra: bets[selected]?.extra || 0 };
+  if (!bets[1 - selected]) selected = 1 - selected;
+  sendBets(false);
+});
+
+$("my-chips").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-chip]");
+  if (!button) return;
+  const i = Number(button.dataset.chip);
+  // Adding extra chips keeps the selection, so the next tap still places the other chip.
+  if (!button.dataset.add) {
+    selected = i;
+    return render();
+  }
+  const max = bets[i].extra + me().score - extraTotal();
+  const want = button.dataset.add === "all" ? max : bets[i].extra + Number(button.dataset.add);
+  bets[i] = { ...bets[i], extra: Math.min(max, Math.max(0, want)) };
+  sendBets(false);
+});
+
+$("done").addEventListener("click", () => sendBets(true));
+
+// ---------- Joining and guessing ----------
+
+$("join").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  localStorage.setItem("name", name);
+  socket.emit("join", name, (error) => ($("join-error").textContent = error || ""));
+});
+
+function submitGuess() {
+  const value = parseNumber($("guess").value);
+  $("guess-error").textContent = value === null ? "Enter a number." : "";
+  if (value === null) return;
+  socket.emit("guess", value);
+  state.you.guess = value;
+  editingGuess = false;
+  $("guess").blur();
+  render();
+}
+
+$("guess-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitGuess();
+});
+
+$("message").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-change]")) return;
+  editingGuess = true;
+  render();
+  $("guess").focus();
+});
+
+// Time's up: send whatever number was typed but not submitted.
+setInterval(() => {
+  if (state?.phase !== "guess" || !me() || !editingGuess || timerEnd === null) return;
+  if (Date.now() >= timerEnd && parseNumber($("guess").value) !== null) submitGuess();
+}, 100);

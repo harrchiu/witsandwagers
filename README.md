@@ -1,1 +1,37 @@
-# witsandwagers
+# Wits & Wagers, local party version
+
+One laptop runs the game. Everyone else joins from a phone browser on the same Wi-Fi.
+
+## Run it
+
+1. Install [Node.js](https://nodejs.org) 18 or newer on the laptop.
+2. In this folder, run `npm install` (needs internet, once only).
+3. Run `npm start`.
+4. Open the host link printed in the terminal and put that window on the TV.
+5. Players scan the QR code on the screen.
+
+If the laptop asks whether Node.js may accept incoming connections, allow it.
+
+## Rules used
+
+- 7 questions, 30 seconds to guess, 30 seconds to bet. A phase ends early once everyone is done.
+- Closest guess without going over wins. Everyone who wrote it gets 3 chips.
+- Payouts are 2:1 in the middle, rising to 5:1 at the edges. "All guesses too high" pays 6:1.
+- With an even number of different guesses, the 2:1 slot stays empty.
+- Each player has 2 betting chips worth 1 each, which always come back. Earned chips can be
+  added to a bet: they multiply a win, and are lost if the bet loses.
+
+## Change things
+
+- Questions: edit `questions.json`, or use "Ask your own question" on the host screen.
+- Settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS`, `PORT`, `HOST_IP`.
+  On macOS or Linux: `GUESS_SECONDS=45 npm start`.
+
+## Phones can't connect?
+
+- Check they are on the same Wi-Fi and not on mobile data.
+- Allow Node.js through the laptop's firewall.
+- If the address looks wrong (a VPN can cause this), set `HOST_IP` to the laptop's Wi-Fi address.
+- Guest networks often block devices from seeing each other. Use another network or a hotspot.
+
+Scores live in memory, so stopping the server ends the game. Refreshing a phone does not.

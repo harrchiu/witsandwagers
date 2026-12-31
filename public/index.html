@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wits &amp; Wagers</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="player">
+  <header id="bar" hidden>
+    <strong id="my-name"></strong>
+    <span id="my-score"></span>
+    <span id="timer" hidden></span>
+  </header>
+  <p id="offline" role="status" hidden>Reconnecting…</p>
+
+  <main>
+    <form id="join" hidden>
+      <h1>Wits &amp; Wagers</h1>
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" autocomplete="off" required>
+      <p id="join-error" class="error" role="alert"></p>
+      <button class="primary">Join game</button>
+    </form>
+
+    <div id="game" hidden>
+      <p id="question"></p>
+
+      <form id="guess-form" hidden>
+        <label for="guess">Your guess (closest without going over)</label>
+        <input id="guess" inputmode="decimal" autocomplete="off">
+        <p id="guess-error" class="error" role="alert"></p>
+        <button class="primary">Submit guess</button>
+      </form>
+
+      <div id="message"></div>
+
+      <div id="betting" hidden>
+        <div id="my-chips"></div>
+        <p id="hint"></p>
+        <div id="slots"></div>
+        <button id="done" class="primary"></button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="common.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>
