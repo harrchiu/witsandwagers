@@ -58,7 +58,8 @@ button.primary { border-color: var(--gold); background: var(--gold); color: var(
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 input { padding: 10px 14px; border: 2px solid transparent; background: var(--card); color: var(--ink); }
-.error { min-height: 1.4em; color: #ffd0cb; }
+.error { color: #ffd0cb; }
+.error:empty { display: none; }
 .odds { color: var(--red); font-weight: 700; }
 
 /* ---------- Phones ---------- */
