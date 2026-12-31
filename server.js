@@ -148,6 +148,12 @@ const hostActions = {
     game.betSeconds = seconds;
     broadcast();
   },
+  // Extends the betting that is open now, without changing the usual length.
+  addBetTime() {
+    if (game.phase !== "bet") return;
+    const msLeft = Math.max(0, game.endsAt - Date.now()) + 10000;
+    setPhase("bet", msLeft / 1000, endBetting);
+  },
   endBetting() {
     if (game.phase === "bet") endBetting();
   },

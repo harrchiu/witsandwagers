@@ -31,7 +31,8 @@ next to your name on the host screen. Host controls appear on your phone and you
 
 - Questions: edit `questions.json` (`source` is optional, for settling arguments), or use "Ask your own question" on the host screen. Type the answer
   up front, or choose "Ask, answer later" and enter it after betting closes.
-- Betting time: use −5 / +5 on the host screen, any time bets are not open.
+- Betting time: use −5 / +5 on the host screen, any time bets are not open. While
+  they are open, "+10 seconds" extends that round only.
 - Other settings are environment variables: `ROUNDS`, `GUESS_SECONDS`, `BET_SECONDS` (starting value), `PORT`, `HOST_IP`.
   On macOS or Linux: `GUESS_SECONDS=45 npm start`.
 

@@ -48,7 +48,7 @@ function buttons() {
     case "lobby": return players.length ? [["next", "Start game", true]] : [];
     case "guess": return [["endGuessing", "Stop guessing", true], ["skip", "Different question"]];
     case "guesses": return slots.length > 1 ? [["startBetting", "Start betting", true]] : [["skip", "Different question", true]];
-    case "bet": return [["endBetting", "Close bets", true]];
+    case "bet": return [["addBetTime", "+10 seconds"], ["endBetting", "Close bets", true]];
     case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
     case "results": return round < rounds ? [["next", "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
     case "final": return [["newGame", "Play again", true]];
