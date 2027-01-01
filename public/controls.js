@@ -10,6 +10,7 @@ $("host-controls").innerHTML = `
   <div id="mode" role="group" aria-label="Game mode" hidden>
     <button data-mode="trivia">Trivia</button>
     <button data-mode="shapes">Shapes</button>
+    <button data-mode="dots">Dots</button>
   </div>
   <div id="controls"></div>
   <div id="bet-time" hidden>
@@ -75,7 +76,7 @@ function renderControls() {
 
 function buttons() {
   const { phase, players, slots, round, rounds, mode } = state;
-  const different = mode === "shapes" ? "Different shapes" : "Different question";
+  const different = { shapes: "Different shapes", dots: "Different dots" }[mode] || "Different question";
   switch (phase) {
     case "lobby": return players.length ? [["next", "Start game", true]] : [];
     case "guess": return [["endGuessing", "Stop guessing", true], ["skip", different]];
@@ -84,7 +85,7 @@ function buttons() {
     case "show": return [];
     case "bet": return [["addBetTime", "+10 seconds"], ["endBetting", "Close bets", true]];
     case "closed": return state.needsAnswer ? [["skip", "Can't find it? Different question"]] : [["reveal", "Reveal answer", true]];
-    case "results": return round < rounds ? [["next", mode === "shapes" ? "Next round" : "Next question", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
+    case "results": return round < rounds ? [["next", mode === "trivia" ? "Next question" : "Next round", true], ["finish", "End game now"]] : [["finish", "Final scores", true]];
     case "final": return [["newGame", "Play again", true]];
   }
 }

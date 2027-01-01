@@ -1,4 +1,4 @@
-// Shapes mode: a scatter of shapes to memorize, and a "how many" question about it.
+// Shapes and Dots modes: a scatter to memorize, and how many there were.
 
 const SHAPES = ["circle", "square", "triangle", "star"];
 const COLORS = ["red", "blue", "yellow", "black"];
@@ -58,4 +58,27 @@ function makeShapesRound(round) {
   }
 }
 
-module.exports = { makeShapesRound, countMatches };
+// Averages 16 dots in round 1 and 70 in round 10, varied by up to a quarter so
+// the round number doesn't give the answer away.
+function dotCount(round) {
+  const average = 10 + 6 * Math.min(round, 10);
+  return randomInt(Math.ceil(average * 0.75), Math.floor(average * 1.25));
+}
+
+// Identical dots, placed at random with a gap between them.
+function makeDotsRound(round) {
+  const size = 30;
+  const spacing = 42;
+  const count = dotCount(round);
+  const scene = [];
+  while (scene.length < count) {
+    const x = randomInt(size, WIDTH - size);
+    const y = randomInt(size, HEIGHT - size);
+    if (scene.every((dot) => Math.hypot(dot.x - x, dot.y - y) >= spacing)) {
+      scene.push({ shape: "circle", color: "black", x, y, size, turn: 0 });
+    }
+  }
+  return { scene, ask: null, answer: count };
+}
+
+module.exports = { makeShapesRound, makeDotsRound, countMatches };

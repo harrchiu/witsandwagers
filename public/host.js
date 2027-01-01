@@ -29,7 +29,7 @@ socket.on("disconnect", () => ($("round").textContent = "Server disconnected"));
 
 function render() {
   const { phase, round, rounds, players } = state;
-  $("round").textContent = round ? `${state.mode === "shapes" ? "Round" : "Question"} ${round} of ${rounds}` : "Wits & Wagers";
+  $("round").textContent = round ? `${state.mode === "trivia" ? "Question" : "Round"} ${round} of ${rounds}` : "Wits & Wagers";
   const join = joinOptions[joinChoice];
   $("join-url").textContent = phase !== "lobby" && join ? `Join: ${join.url.replace("http://", "")}` : "";
   setHTML($("question"), { lobby: "Join on your phone", ready: "Get ready", final: "Final scores" }[phase] ?? questionHTML());

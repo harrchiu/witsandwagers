@@ -24,6 +24,11 @@ for 3 seconds. Then everyone guesses how many there were of the one pictured (a 
 how many shapes were a certain color. There are 10 rounds, growing from about 12 shapes
 to about 30. Betting and scoring work the same.
 
+## Dots mode
+
+Like Shapes mode, but they're all the same dot and the question is always "How many dots?". There are 10
+rounds, growing from about 16 dots to about 70.
+
 ## Hidden bets
 
 Tick "Hide bets on the big screen for the last 10 seconds" in the lobby to stop last-second copying. Off by

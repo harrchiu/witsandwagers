@@ -149,8 +149,10 @@ input { padding: 10px 14px; border: 2px solid transparent; background: var(--car
 
 /* Shared pieces of the controls */
 #mode { display: flex; justify-content: center; gap: 0; }
-#mode button { flex: 1; border-radius: .4em 0 0 .4em; }
-#mode button + button { border-left: 0; border-radius: 0 .4em .4em 0; }
+#mode button { flex: 1; border-radius: 0; }
+#mode button + button { border-left: 0; }
+#mode button:first-child { border-radius: .4em 0 0 .4em; }
+#mode button:last-child { border-radius: 0 .4em .4em 0; }
 #mode button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 700; }
 #controls { display: flex; justify-content: center; gap: 12px; }
 #bet-time { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: .8em; }

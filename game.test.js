@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const { buildSlots, winningSlot, validBets, scorePlayer } = require("./game");
-const { makeShapesRound, countMatches } = require("./shapes");
+const { makeShapesRound, makeDotsRound, countMatches } = require("./shapes");
 
 const payouts = (guesses) => buildSlots(guesses).map((s) => s.payout);
 
@@ -62,4 +62,17 @@ test("shapes rounds have a countable answer and nothing overlaps", () => {
     }
   }
   assert.equal(kinds.size, 3);
+});
+
+test("dots rounds grow, never overlap, and the answer is the number of dots", () => {
+  for (let i = 0; i < 1000; i++) {
+    const round = 1 + (i % 10);
+    const { scene, answer } = makeDotsRound(round);
+    assert.equal(answer, scene.length);
+    assert.ok(Math.abs(answer - (10 + 6 * round)) <= (10 + 6 * round) / 4);
+    for (const [j, a] of scene.entries()) {
+      assert.ok(a.x >= 30 && a.x <= 870 && a.y >= 30 && a.y <= 470);
+      for (const b of scene.slice(j + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.size);
+    }
+  }
 });

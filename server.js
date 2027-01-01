@@ -6,17 +6,18 @@ const path = require("path");
 const QRCode = require("qrcode");
 const { Server } = require("socket.io");
 const { buildSlots, winningSlot, validBets, scorePlayer } = require("./game");
-const { makeShapesRound } = require("./shapes");
+const { makeShapesRound, makeDotsRound } = require("./shapes");
 const questions = require("./questions.json");
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROUNDS = { // per game mode
   trivia: Number(process.env.ROUNDS) || 7,
   shapes: Number(process.env.ROUNDS) || 10,
+  dots: Number(process.env.ROUNDS) || 10,
 };
 const GUESS_SECONDS = Number(process.env.GUESS_SECONDS) || 30;
-const READY_SECONDS = 3; // shapes mode: warning before the shapes appear
-const SHOW_SECONDS = Number(process.env.SHOW_SECONDS) || 3; // shapes mode: how long they stay up
+const READY_SECONDS = 3; // shapes and dots modes: countdown before they appear
+const SHOW_SECONDS = Number(process.env.SHOW_SECONDS) || 3; // shapes and dots modes: how long they stay up
 const COLORS = 12; // matches the .color-N classes in styles.css
 const GRACE_MS = 700; // lets last-instant submissions arrive over Wi-Fi
 const AWAY_MS = 5000; // how long a phone can drop out before guessing stops waiting for it
@@ -37,7 +38,7 @@ const players = new Map();
 let nextPlayerId = 1;
 
 // Phases: lobby -> guess -> guesses -> bet -> closed -> results -> (guess | final)
-// Shapes mode goes through ready -> show before each guess.
+// Shapes and dots modes go through ready -> show before each guess.
 // `step` goes up with every new phase or question. Clients send it back, so a
 // late or repeated message meant for an earlier step is ignored.
 const game = { phase: "lobby", mode: "trivia", hideBets: false, step: 0, round: 0, betSeconds: Number(process.env.BET_SECONDS) || 30 };
@@ -60,7 +61,7 @@ function pickColor() {
 function clearRound() {
   Object.assign(game, {
     question: null,
-    scene: null, // shapes mode: what the big screen shows
+    scene: null, // shapes and dots modes: what the big screen shows
     ask: null, // shapes mode: { shape, color } to count, null meaning any
     answer: null, // stays null until reveal when the host answers later
     guesses: {}, // player id -> number
@@ -102,21 +103,22 @@ function startQuestion({ question, answer }) {
   setPhase("guess", GUESS_SECONDS, endGuessing);
 }
 
-function startShapes() {
+function startScene() {
   clearRound();
-  Object.assign(game, makeShapesRound(game.round));
+  Object.assign(game, game.mode === "dots" ? makeDotsRound(game.round) : makeShapesRound(game.round));
   game.step++;
-  setPhase("ready", READY_SECONDS, () => setPhase("show", SHOW_SECONDS, askAboutShapes, 0), 0);
+  setPhase("ready", READY_SECONDS, () => setPhase("show", SHOW_SECONDS, askAboutScene, 0), 0);
 }
 
-function askAboutShapes() {
-  game.question = "How many?"; // clients draw the shape from `ask`
+function askAboutScene() {
+  // In shapes mode, clients draw the shape from `ask`.
+  game.question = game.mode === "dots" ? "How many dots?" : "How many?";
   setPhase("guess", GUESS_SECONDS, endGuessing);
 }
 
 function startRandomRound() {
-  if (game.mode === "shapes") startShapes();
-  else startQuestion(drawQuestion());
+  if (game.mode === "trivia") startQuestion(drawQuestion());
+  else startScene();
 }
 
 function endGuessing() {
@@ -198,7 +200,7 @@ const hostActions = {
     if (game.phase === "guess" || nobodyGuessed || noAnswerFound) startRandomRound();
   },
   setMode(mode) {
-    if (game.phase !== "lobby" || !["trivia", "shapes"].includes(mode)) return;
+    if (game.phase !== "lobby" || typeof mode !== "string" || !Object.hasOwn(ROUNDS, mode)) return;
     game.mode = mode;
     broadcast();
   },
