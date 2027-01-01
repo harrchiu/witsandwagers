@@ -74,7 +74,7 @@ A second game in this repo: nine quick phone games, back to back. It uses the sa
 
 1. Run `npm run party`.
 2. Open http://localhost:4000/tv on the TV, click "Turn on sound", then "Full screen".
-3. Everyone scans the QR code. Anyone can press Start.
+3. Everyone scans the QR code. The host presses Start on the TV page.
 
 It plays 7 rounds of about 30 seconds, then starts the next match by itself. Last place picks each game,
 later rounds are worth double and triple, and the champion makes a law for the next match.

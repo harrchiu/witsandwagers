@@ -107,7 +107,7 @@ const url = () => esc((join?.[0]?.url || "").replace("http://", ""));
 function lobby() {
   const ready = state.players.filter((p) => p.online).length >= 2;
   return `<div class="lobby"><div><h1 class="title">One<br>More<br>Round</h1>
-    <p class="say">${ready ? "Anyone can start from their phone." : "Needs 2 people. Best with 4 or more."}</p>
+    <p class="say">${ready ? "Press Start when everyone's in." : "Needs 2 people. Best with 4 or more."}</p>
     <button class="big" data-tv="start" ${ready ? "" : "disabled"}>Start</button></div>
     ${join ? `<div class="scan"><img src="${join[0].qr}" alt="QR code to join"><strong>${url()}</strong>
       ${join.length > 1 ? `<button data-tv="address">Phones can't open it? Try another address</button>` : "<span>Scan to play. Same Wi-Fi as this laptop.</span>"}</div>` : ""}</div>`;

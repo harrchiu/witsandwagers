@@ -54,8 +54,7 @@ const isIn = () => state.playing?.includes(state.you);
 function render() {
   const p = me();
   if (state.phase === "lobby") {
-    const ready = state.players.filter((o) => o.online).length >= 2;
-    return `<h1>You're in, ${esc(p.name)}.</h1><button class="slab" data-do="start" ${ready ? "" : "disabled"}>${ready ? "Start" : "Waiting for one more"}</button>${note("Start once everyone has joined. Latecomers can jump in any time.")}`;
+    return `<h1>You're in, ${esc(p.name)}.</h1>${note("The host starts the game from the big screen.")}`;
   }
   if (state.phase === "pick") {
     if (state.pick.by !== p.id) return `<h1>${name(state.pick.by)} is picking the next game</h1>${note("Last place gets to choose.")}`;

@@ -363,7 +363,6 @@ io.on("connection", (socket) => {
     round.game.input(round.data, p.id, msg, round.ctx);
   });
 
-  socket.on("start", () => me() && tvActions.start());
   socket.on("pause", () => me() && togglePause(me().name));
   socket.on("pick", (id) => {
     if (s.phase === "pick" && s.pick.by === me()?.id && s.pick.options.includes(id)) intro(id);
