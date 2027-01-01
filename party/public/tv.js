@@ -29,7 +29,7 @@ const play = {
   lowhigh: (v) => `<h1>Lowest to highest</h1>${scoreList(v.scores)}`,
   number: (v) => (v.scene ? dotScene(v.scene)
     : v.now ? `<div class="house"><span>🏠</span><div class="walkers ${v.now > 0 ? "in" : "out"}" data-beat="${v.beat}">${"🚶".repeat(Math.abs(v.now))}</div></div><h1>${Math.abs(v.now)} ${v.now > 0 ? "in" : "out"}</h1>`
-    : v.stage === "guess" ? `<h1 class="huge">${v.question}</h1>` : `<h1 class="huge">Ready…</h1>`),
+    : v.stage === "guess" ? `<h1 class="huge">${v.question}</h1>${v.hint ? `<p class="say">${v.hint}</p>` : ""}` : `<h1 class="huge">Ready…</h1>`),
   backstab: () => `<h1 class="huge">🗡️ or 🛡️</h1><p class="say">Stab someone, or wait for them to stab you.</p>`,
   pot: (v) => `<p class="say">In the pot</p><h1 class="huge">${v.size}</h1><p class="say">Take too much between you, and the greediest get nothing.</p>`,
   mines: (v) => `<div class="blast">${v.stage === "plant" ? "💣" : "👣"}</div><h1>${v.stage === "plant" ? "Hide your mines." : "Now take a step."}</h1><p class="say">${v.stage === "plant" ? `${v.each} each, on your phone. No peeking.` : "Somebody is about to regret this."}</p>`,

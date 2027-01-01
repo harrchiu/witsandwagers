@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { legalMoves, byPlace } = require("./games");
+const { games, legalMoves, byPlace } = require("./games");
 const sorted = (list) => [...list].sort((a, b) => a - b);
 
 test("knights jump in an L and stay on the board", () => {
@@ -14,4 +14,9 @@ test("sliding pieces can capture but not pass through", () => {
 });
 test("ties share a place", () => {
   assert.deepEqual(byPlace([["a", -30], ["b", -30], ["c", -10]]), { a: 100, b: 100, c: 50 });
+});
+test("in the dots game, going over scores nothing", () => {
+  const ctx = { ids: ["under", "exact", "over", "asleep"] };
+  const { points } = games.dots.finish({ answer: 40, guess: { under: 30, exact: 40, over: 41 } }, ctx);
+  assert.deepEqual(points, { exact: 100, under: 70 });
 });

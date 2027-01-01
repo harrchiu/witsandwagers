@@ -8,13 +8,13 @@ const WORDS = ["MIDNIGHT", "BALLOON", "COUNTDOWN", "FIREWORK", "JANUARY", "DECEM
 
 module.exports = (byPlace, sprint) => {
   // Everyone types one number; closest wins.
-  const closest = (d, ctx, title) => ({
-    points: byPlace(Object.entries(d.guess).map(([id, n]) => [id, Math.abs(n - d.answer)])),
+  const closest = (d, ctx, title, bustOver = false) => ({
+    points: byPlace(Object.entries(d.guess).filter(([, n]) => !bustOver || n <= d.answer).map(([id, n]) => [id, Math.abs(n - d.answer)])),
     reveal: {
       title,
       lines: Object.fromEntries(ctx.ids.map((id) => {
         const off = d.guess[id] - d.answer;
-        return [id, !(id in d.guess) ? "no answer" : off === 0 ? `${d.guess[id]}, exactly right` : `${d.guess[id]}, off by ${Math.abs(off)}`];
+        return [id, !(id in d.guess) ? "no answer" : bustOver && off > 0 ? `${d.guess[id]}, went over by ${off}` : off === 0 ? `${d.guess[id]}, exactly right` : `${d.guess[id]}, off by ${Math.abs(off)}`];
       })),
     },
   });
@@ -33,7 +33,7 @@ module.exports = (byPlace, sprint) => {
 
   const dots = {
     name: "How Many Dots?", color: "#fff0b8", isNew: true, kind: "number", revealMs: 7000,
-    rule: "Dots flash on the TV for 3 seconds. Closest guess wins.",
+    rule: "Dots flash on the TV for 3 seconds. Closest wins, but go over and you get nothing.",
     start(ctx) {
       const { scene, answer } = makeDotsRound(int(ctx, 2, 9));
       const d = { stage: "ready", scene, answer, guess: {} };
@@ -41,9 +41,9 @@ module.exports = (byPlace, sprint) => {
       ctx.after(4200, () => ask(d, ctx));
       return d;
     },
-    view: (d, id) => ({ ...guessView(d, id), question: "How many dots?", scene: !id && d.stage === "show" ? d.scene : null }),
+    view: (d, id) => ({ ...guessView(d, id), question: "How many dots?", hint: "Go over and you get nothing.", scene: !id && d.stage === "show" ? d.scene : null }),
     input: guess,
-    finish: (d, ctx) => closest(d, ctx, `There were ${d.answer} dots.`),
+    finish: (d, ctx) => closest(d, ctx, `There were ${d.answer} dots.`, true),
   };
 
   const house = {

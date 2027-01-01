@@ -63,7 +63,7 @@ const play = {
     : `<h1>The card is ${({ 11: "a Jack", 12: "a Queen", 13: "a King", 14: "an Ace (high)" })[v.card] || v.card}</h1><div class="two">${now("higher", "⬆️<b>Higher</b>")}${now("lower", "⬇️<b>Lower</b>")}</div>`),
   rps: (v) => (v.stage === "show" ? `<h1>You've beaten ${v.scores[state.you]}</h1>` : v.mine ? `<h1 class="huge">${v.mine}</h1>` : `<h1>Throw ${v.lap} of 3</h1><div class="answers">${["🪨", "📄", "✂️"].map((x) => now(x, x)).join("")}</div>`),
   sums: (v) => (v.keypad ? keypad(`${esc(v.text)}`, false) + note(`${v.n + 1} of ${v.total}`) : `<h1>Done!</h1>${note("Gloat freely.")}`),
-  number: (v) => (v.mine !== null ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}` : v.keypad ? keypad(v.question, true) : `<h1>Watch the TV</h1>`),
+  number: (v) => (v.mine !== null ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}` : v.keypad ? keypad(v.question, true) + (v.hint ? note(v.hint) : "") : `<h1>Watch the TV</h1>`),
   lowhigh: (v) => `<h1>${v.hidden ? "Lowest first!" : "Remember…"}</h1>${sixteen((i) => {
     const c = v.cells.find((x) => x.cell === i);
     return now({ key: v.key, cell: i }, c?.value ?? (c ? "?" : ""), c ? (c.tapped ? "on" : "") : "blank", !c || c.tapped);
