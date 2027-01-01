@@ -14,8 +14,8 @@ const ROUNDS = Number(process.env.ROUNDS) || 7;
 const SPEED = Number(process.env.SPEED) || 1; // above 1 shortens everything between games, for testing
 const MAX_PLAYERS = 20;
 const FACES = ["🦊", "🐸", "🐙", "🦄", "🐼", "🦖", "🐷", "🐵", "🦁", "🐧", "🦉", "🐝", "🦈", "🐢", "🦩", "🐻", "👽", "🤖", "👻", "🤡", "🍕", "🌵", "🍄", "🔥"];
-const SECONDS = { pick: 7, intro: 4.5, board: 3.5, final: 30, midnightAfter: 30 };
-const MIDNIGHT_HOLD_MS = 115000; // longer than any round, so midnight never lands in the middle of one
+const SECONDS = { pick: 10, intro: 4.5, board: 3.5, final: 30, midnightAfter: 30 };
+const MIDNIGHT_HOLD_MS = 120000; // longer than any round, so midnight never lands in the middle of one
 
 // Pages reload themselves when this changes, so nobody is left running an old version after an update.
 const pub = path.join(__dirname, "public");
@@ -98,7 +98,6 @@ function toLobby() {
 // ORDER=chairs,whack plays those games first. The names are the ones used in the code.
 const order = (process.env.ORDER || "").split(",").filter((id) => Object.hasOwn(games, id));
 const timesPlayed = {};
-const FAVORITE = process.env.FAVORITE || "chairs";
 
 // Seats, crowns and games played survive a restart, for updating mid-party. Forgotten after 12 hours.
 const SAVE_FILE = process.env.SAVE_FILE || path.join(__dirname, ".tonight.json");
@@ -122,22 +121,41 @@ function nextRound() {
   for (const p of all()) p.gain = 0;
   s.round++;
   const allowed = Object.keys(games).filter((id) => !games[id].benched && here.length >= (games[id].min || 2));
-  let fresh = allowed.filter((id) => !s.played.includes(id));
-  if (!fresh.length) fresh = allowed.filter((id) => id !== s.played.at(-1));
   const opener = order.findIndex((id) => here.length >= (games[id].min || 2));
   if (opener >= 0) return intro(order.splice(opener, 1)[0]);
-  // Games seen least tonight come first, starting with the newest ones.
-  const seen = (id) => (timesPlayed[id] ?? -Number(games[id].isNew || 0)) + (games[id].brainy ? 1.5 : 0) - (games[id].lively ? 1 : 0);
-  const ranked = shuffle(fresh).sort((a, b) => seen(a) - seen(b));
-  const firstBrainy = ranked.find((id) => games[id].brainy);
-  let options = ranked.filter((id) => !games[id].brainy || id === firstBrainy).slice(0, 3);
-  // The crowd favorite is always on offer until it's been played this match.
-  if (fresh.includes(FAVORITE) && !options.includes(FAVORITE)) options = shuffle([FAVORITE, ...options.slice(0, 2)]);
+  const options = threeGames(allowed, []);
   // Round 1 is a surprise. After that, last place chooses.
   if (s.round === 1 || options.length === 1) return intro(options[0]);
   const low = Math.min(...here.map((p) => p.score));
-  s.pick = { by: pick(here.filter((p) => p.score === low)).id, options };
-  setPhase("pick", SECONDS.pick, () => intro(pick(options)));
+  s.pick = { by: pick(here.filter((p) => p.score === low)).id, options, allowed, shown: options };
+  startPick();
+}
+
+function startPick() {
+  setPhase("pick", SECONDS.pick, () => intro(pick(s.pick.options)));
+}
+
+// Three games nobody has played tonight, until those run out. Then the least played.
+function threeGames(allowed, skip) {
+  let fresh = allowed.filter((id) => !skip.includes(id) && !s.played.includes(id));
+  if (!fresh.length) fresh = allowed.filter((id) => id !== s.played.at(-1));
+  const taste = (id) => Number(games[id].isNew || 0) + (games[id].lively ? 1 : 0) - (games[id].brainy ? 1.5 : 0);
+  const ranked = shuffle(fresh).sort((a, b) => (timesPlayed[a] || 0) - (timesPlayed[b] || 0) || taste(b) - taste(a));
+  const firstBrainy = ranked.find((id) => games[id].brainy);
+  return ranked.filter((id) => !games[id].brainy || id === firstBrainy).slice(0, 3);
+}
+
+// "3 new games": swaps the choices for three that haven't been shown this time.
+function rerollPick() {
+  if (s.phase !== "pick") return;
+  let options = threeGames(s.pick.allowed, s.pick.shown);
+  if (options.every((id) => s.pick.options.includes(id)) || options.some((id) => s.pick.shown.includes(id))) {
+    s.pick.shown = [];
+    options = threeGames(s.pick.allowed, s.pick.options);
+  }
+  s.pick.options = options;
+  s.pick.shown = [...s.pick.shown, ...options];
+  startPick();
 }
 
 function intro(id) {
@@ -353,6 +371,8 @@ function togglePause(name) {
 const tvActions = {
   start: () => s.phase === "lobby" && between(startMatch),
   pause: () => togglePause("the TV"),
+  reroll: rerollPick,
+  choose: (id) => s.phase === "pick" && s.pick.options.includes(id) && intro(id),
   skip() {
     if (["pick", "intro", "play"].includes(s.phase)) abandonRound();
   },
@@ -426,6 +446,7 @@ io.on("connection", (socket) => {
   socket.on("pick", (id) => {
     if (s.phase === "pick" && s.pick.by === me()?.id && s.pick.options.includes(id)) intro(id);
   });
+  socket.on("reroll", () => s.pick?.by === me()?.id && rerollPick());
   socket.on("law", (i) => {
     if (s.phase !== "final" || s.law || s.final.winners[0] !== me()?.id || !s.final.laws[i]) return;
     setLaw(s.final.laws[i]);

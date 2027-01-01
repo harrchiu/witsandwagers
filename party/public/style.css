@@ -50,7 +50,7 @@ button:focus-visible, input:focus-visible { outline: 4px solid #2f5bff; outline-
 .scan strong { font-size: 1.9em; }
 
 .posters { display: flex; gap: 2vw; width: 100%; justify-content: center; }
-.posters div { flex: 1; max-width: 25vw; min-height: 36vh; border-radius: 22px; padding: 1.4em; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 1em; }
+.posters button { flex: 1; max-width: 25vw; min-height: 36vh; border-radius: 22px; padding: 1.4em; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 1em; }
 .posters strong { font: 400 2.5em/1 Bowlby, sans-serif; }
 .posters span { font-size: 1.25em; }
 
@@ -62,7 +62,6 @@ button:focus-visible, input:focus-visible { outline: 4px solid #2f5bff; outline-
 .tv .numbers span { font: 400 min(11vh, 6vw)/1.35 Bowlby, sans-serif; min-width: 1.5em; background: var(--paper); border-radius: 18px; }
 .tv .clock { font-size: 12vh; background: var(--ink); color: var(--paper); padding: .15em .4em; border-radius: 20px; min-width: 4.2em; }
 .word { font-size: min(42vh, 22vw); }
-.word.go { color: var(--paper); -webkit-text-stroke: 1.4vh var(--ink); paint-order: stroke fill; }
 .ring { position: relative; width: min(88vw, 130vh); height: 70vh; }
 .seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; font-size: 1.5em; transition: scale .15s; }
 .seat .face { font-size: 2.6em; }
@@ -189,8 +188,6 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .error { color: #a3140a; min-height: 1.35em; }
 
 @media (prefers-reduced-motion: reduce) { .bottle, .party { animation: none; } }
-.rows span { white-space: nowrap; }
-.rows:has(li:nth-child(11)) { grid-template-rows: repeat(7, auto); font-size: 1.1em; }
 
 /* ---------- Board Brawl ---------- */
 .board { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), minmax(0, 1fr)); aspect-ratio: 1; position: relative; border: 4px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--paper); }
@@ -288,3 +285,20 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .slab.dash { min-height: 20vh; }
 .loot .grid button { font-size: 42px; min-height: 13.5vh; }
 .loot .grid .empty { opacity: .35; }
+
+/* ---------- Lists wrap instead of running off the side ---------- */
+.rows, .live, .race { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vh 1.5vw; width: 100%; max-width: 90vw; }
+.rows li, .live li, .race li { flex: 0 1 min(60vw, 100vh); min-width: 0; }
+.rows li { flex-basis: min(80vw, 130vh); grid-template-columns: minmax(6.5em, 1fr) minmax(0, 2fr) 3.4em; }
+.rows li > span:not(.tag) { text-align: right; font-size: .85em; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rows span { white-space: normal; overflow-wrap: anywhere; }
+.live li { flex-basis: min(40vw, 60vh); }
+.live li, .rows li { align-items: center; }
+.rows .tag, .live .tag, .race .tag { min-width: 0; white-space: nowrap; }
+.tag b { overflow: hidden; text-overflow: ellipsis; }
+.race li { flex-basis: min(88vw, 150vh); grid-template-columns: 10em minmax(0, 1fr) 3.4em; }
+.rows:has(li:nth-child(7)) li, .live:has(li:nth-child(7)) li, .race:has(li:nth-child(10)) li { flex-basis: 42vw; }
+.rows:has(li:nth-child(7)), .live:has(li:nth-child(7)), .race:has(li:nth-child(10)) { font-size: 1.15em; }
+.race:has(li:nth-child(10)) li { font-size: 1em; }
+.rows:has(li:nth-child(15)) li, .live:has(li:nth-child(15)) li { flex-basis: 28vw; }
+.rows:has(li:nth-child(15)) { font-size: .95em; }

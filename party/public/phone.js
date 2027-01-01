@@ -137,7 +137,7 @@ function render() {
   if (state.phase === "pick") {
     if (state.pick.by !== p.id) return `<h1>${name(state.pick.by)} is picking the next game</h1>${note("Last place gets to choose.")}`;
     return `<h1>You pick the next game</h1><div class="options">${state.pick.options.map((g) =>
-      `<button data-do="pick" data-value="${g.id}" style="background:${g.color}"><b>${esc(g.name)}</b><span>${esc(g.rule)}</span></button>`).join("")}</div>`;
+      `<button data-do="pick" data-value="${g.id}" style="background:${g.color}"><b>${esc(g.name)}</b><span>${esc(g.rule)}</span></button>`).join("")}</div><button data-do="reroll">🎲 3 new games</button>`;
   }
   if (state.phase === "intro") return `<h1 class="name">${esc(state.game.name)}</h1><p class="rule">${esc(state.game.rule)}</p>`;
   if (state.phase === "play") return isIn() && state.view ? play[state.game.kind || state.game.id](state.view) : `<h1>You're in from the next game</h1>`;

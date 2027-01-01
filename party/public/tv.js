@@ -48,7 +48,7 @@ const play = {
   lone: (v) => `<h1>Pick 1 to ${v.max}</h1><div class="numbers">${Array.from({ length: v.max }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>
     <p class="say">Tell everyone what you're picking. Lie if you like.</p>`,
   stop: (v) => `<p class="say">Stop it at</p><h1 class="huge">${seconds(v.target)}</h1><div class="clock" data-live="stop"></div>`,
-  draw: (v) => `<div class="word ${v.word === "GO" ? "go" : ""}">${v.word}</div>
+  draw: (v) => `<div class="word">${v.word}</div>
     <div class="tags">${v.early.map((id) => tag(id, " too early")).join("")}</div>`,
   bomb: () => `<div class="ring">${state.playing.map((id, i) => {
     const angle = (i / state.playing.length) * Math.PI * 2 - Math.PI / 2;
@@ -156,7 +156,8 @@ function lobby() {
 
 const pickScreen = () => `<h1>${face(state.pick.by)} ${name(state.pick.by)}, you pick the next game.</h1>
   <p class="say">${state.round > 1 ? "Last place gets to choose." : ""} ${stakes()}</p>
-  <div class="posters">${state.pick.options.map((g) => `<div style="background:${g.color}"><strong>${esc(g.name)}</strong><span>${esc(g.rule)}</span></div>`).join("")}</div>`;
+  <div class="posters">${state.pick.options.map((g) => `<button data-choose="${g.id}" style="background:${g.color}"><strong>${esc(g.name)}</strong><span>${esc(g.rule)}</span></button>`).join("")}</div>
+  <button data-tv="reroll">🎲 3 new games</button>`;
 
 const introScreen = () => `${stakes() ? `<p class="stamp">${stakes()}</p>` : ""}<h1 class="huge">${esc(state.game.name)}</h1><p class="say rule">${esc(state.game.rule)}</p>`;
 
@@ -444,7 +445,6 @@ function react() {
   if (state.game.id === "missing" && v.stage !== old.stage) (v.stage === "dark" ? sounds.trap : sounds.blip)();
   if (["cards", "rps"].includes(state.game.id) && v.stage !== old.stage) sounds.reveal();
   if (state.game.id === "house" && v.beat !== old.beat) sounds.blip();
-  if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();
   if (state.game.id === "bomb" && v.out.length > old.out.length) sounds.boom();
   else if (state.game.id === "bomb" && String(v.holders) !== String(old.holders)) sounds.pass();
   if (finished(v).length > finished(old).length) sounds.blip();
@@ -521,6 +521,8 @@ document.addEventListener("click", (e) => {
   document.querySelector('[data-tv="sound"]').hidden = true;
   const kick = e.target.closest("[data-kick]");
   if (kick && confirm(`Remove ${person(kick.dataset.kick).name} from the game?`)) return socket.emit("tv", "kick", kick.dataset.kick);
+  const choose = e.target.closest("[data-choose]");
+  if (choose) return socket.emit("tv", "choose", choose.dataset.choose);
   const action = e.target.closest("[data-tv]")?.dataset.tv;
   if (action === "full") {
     if (document.fullscreenElement) document.exitFullscreen();
