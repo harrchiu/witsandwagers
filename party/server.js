@@ -101,6 +101,8 @@ function nextRound() {
   if (!fresh.length) fresh = allowed.filter((id) => id !== s.played.at(-1));
   const options = shuffle(fresh).slice(0, 3);
   // Round 1 is a surprise. After that, last place chooses.
+  // Board Brawl opens the first match of the night.
+  if (s.round === 1 && !s.opened) { s.opened = true; return intro("brawl"); }
   if (s.round === 1 || options.length === 1) return intro(options[0]);
   const low = Math.min(...here.map((p) => p.score));
   s.pick = { by: pick(here.filter((p) => p.score === low)).id, options };
@@ -175,6 +177,7 @@ function abandonRound() {
 }
 
 const AWARDS = {
+  captures: ["Grandmaster of Violence", (n) => `captured ${n} ${n === 1 ? "person" : "people"} in Board Brawl`],
   steals: ["Biggest Snake", (n) => `stole ${times(n)}`],
   betrayed: ["Too Pure for This World", (n) => `betrayed ${times(n)}`],
   popped: ["Never Learned", (n) => `got greedy and popped ${times(n)}`],

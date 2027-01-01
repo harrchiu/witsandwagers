@@ -20,7 +20,84 @@ function byPlace(entries) {
 const POP_RATE = 0.14;
 const popValue = (ms) => Math.round(10 * Math.exp((POP_RATE * ms) / 1000));
 
+// Board Brawl: squares are numbered left to right, top to bottom.
+const PIECES = ["knight", "bishop", "rook", "queen"];
+const STRAIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const MOVES = {
+  knight: { steps: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]], slides: false },
+  bishop: { steps: DIAGONAL, slides: true },
+  rook: { steps: STRAIGHT, slides: true },
+  queen: { steps: [...STRAIGHT, ...DIAGONAL], slides: true },
+};
+function legalMoves(piece, from, size, occupied) {
+  const moves = [];
+  for (const [dx, dy] of MOVES[piece].steps) {
+    let x = (from % size) + dx;
+    let y = Math.floor(from / size) + dy;
+    while (x >= 0 && y >= 0 && x < size && y < size) {
+      const square = y * size + x;
+      moves.push(square);
+      if (!MOVES[piece].slides || occupied.includes(square)) break;
+      x += dx;
+      y += dy;
+    }
+  }
+  return moves;
+}
+
 const games = {
+  brawl: {
+    name: "Board Brawl",
+    rule: "You're all chess pieces, all moving at once. Grab gems, land on people. Your piece keeps changing.",
+    color: "#45cfc4",
+    revealMs: 7000,
+    start(ctx) {
+      const size = ctx.ids.length > 4 ? 8 : 6;
+      const spots = ctx.shuffle(Array.from({ length: size * size }, (_, i) => i));
+      const d = { size, piece: 0, pos: {}, gems: [], points: {}, hits: {}, ready: {}, last: null };
+      for (const id of ctx.ids) { d.pos[id] = spots.pop(); d.points[id] = 0; d.hits[id] = 0; d.ready[id] = 0; }
+      d.gems = spots.splice(0, size === 8 ? 5 : 3);
+      for (let i = 1; i < PIECES.length; i++) ctx.after(i * 8000, () => { d.piece = i; ctx.update(); });
+      ctx.stage(32, () => ctx.end());
+      return d;
+    },
+    empty(d, ctx) {
+      const used = [...Object.values(d.pos), ...d.gems];
+      return ctx.pick(Array.from({ length: d.size ** 2 }, (_, i) => i).filter((i) => !used.includes(i)));
+    },
+    view: (d, id) => ({
+      size: d.size, piece: PIECES[d.piece], pos: d.pos, gems: d.gems, points: d.points, last: d.last,
+      moves: id in d.pos ? legalMoves(PIECES[d.piece], d.pos[id], d.size, Object.values(d.pos)) : [],
+    }),
+    input(d, id, square, ctx) {
+      const now = ctx.elapsed();
+      if (now < d.ready[id] || !legalMoves(PIECES[d.piece], d.pos[id], d.size, Object.values(d.pos)).includes(square)) return;
+      const victim = ctx.ids.find((p) => p !== id && d.pos[p] === square);
+      d.pos[id] = square;
+      d.ready[id] = now + 450;
+      if (victim) {
+        d.points[id] += 20;
+        d.hits[id]++;
+        ctx.stat(id, "captures");
+        d.pos[victim] = games.brawl.empty(d, ctx);
+        d.ready[victim] = now + 900;
+        d.last = { by: id, victim, n: (d.last?.n || 0) + 1 };
+      }
+      if (d.gems.includes(square)) {
+        d.points[id] += 10;
+        d.gems = d.gems.filter((g) => g !== square);
+        d.gems.push(games.brawl.empty(d, ctx));
+      }
+      ctx.update();
+    },
+    // Scored by place, so a wild round is worth the same as any other game.
+    finish(d) {
+      const scored = Object.entries(d.points).filter(([, n]) => n > 0).map(([id, n]) => [id, -n]);
+      return { points: byPlace(scored), reveal: { points: d.points, hits: d.hits } };
+    },
+  },
+
   pop: {
     name: "Pop the Cork",
     rule: "Points climb until the cork pops. Bank yours before it does.",
@@ -330,4 +407,4 @@ const games = {
 
 const meta = (id) => ({ id, name: games[id].name, rule: games[id].rule, color: games[id].color });
 
-module.exports = { games, meta, byPlace, popValue };
+module.exports = { legalMoves, games, meta, byPlace, popValue };

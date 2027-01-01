@@ -191,3 +191,22 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 @media (prefers-reduced-motion: reduce) { .bottle, .party { animation: none; } }
 .rows span { white-space: nowrap; }
 .rows:has(li:nth-child(11)) { grid-template-rows: repeat(7, auto); font-size: 1.1em; }
+
+/* ---------- Board Brawl ---------- */
+.board { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), minmax(0, 1fr)); aspect-ratio: 1; position: relative; border: 4px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--paper); }
+.board .dark { background: #1c8f87; }
+.tv .board { height: 72vh; flex: none; }
+.brawl { display: flex; gap: 5vw; align-items: center; width: 100%; justify-content: center; }
+.brawl-side { width: 36vw; display: grid; gap: 1.5vh; text-align: left; }
+#brawl-scores { font-size: 1.5em; display: grid; gap: .2em; }
+#brawl-scores li { display: flex; justify-content: space-between; max-width: 15em; }
+#gems { display: contents; }
+#gems > div, .token { position: absolute; width: calc(100% / var(--n)); height: calc(100% / var(--n)); display: grid; place-content: center; justify-items: center; font-size: calc(36vh / var(--n)); line-height: 1; }
+.token { transition: left .15s, top .15s; z-index: 1; }
+.token .face { font-size: 1em; }
+.token b { font-size: 1.9vh; background: var(--ink); color: var(--paper); border-radius: 99px; padding: .1em .5em; }
+.phone .board { width: 100%; max-width: 60vh; margin-inline: auto; flex: none; }
+.phone .board button { border: 0; border-radius: 0; padding: 0; min-width: 0; min-height: 0; font-size: calc(60vw / var(--n)); line-height: 1; background: var(--paper); touch-action: none; overflow: hidden; }
+.phone .board button.dark { background: #1c8f87; }
+.phone .board button.legal { box-shadow: inset 0 0 0 4px var(--ink), inset 0 0 0 99px #ffc629cc; }
+.phone .board button.me { background: var(--ink); }

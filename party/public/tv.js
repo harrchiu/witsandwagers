@@ -11,6 +11,9 @@ const BOTTLE = `<svg class="bottle" viewBox="0 0 120 300" aria-hidden="true">
   <path d="M16 186h88v62H16z" fill="#fff6e0"/><path d="M60 196l6 13 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z" fill="#16131f"/></svg>`;
 
 const play = {
+  brawl: (v) => `<div class="brawl"><div class="board" style="--n:${v.size}">${Array.from({ length: v.size ** 2 }, (_, i) => `<i class="${(i + Math.floor(i / v.size)) % 2 ? "dark" : ""}"></i>`).join("")}
+    <div id="gems"></div>${Object.keys(v.pos).map((id) => `<div class="token" data-token="${id}">${face(id)}<b>${name(id)}</b></div>`).join("")}</div>
+    <div class="brawl-side"><p class="say">Right now you're all</p><h1 id="piece"></h1><p class="say" id="hit"></p><ul id="brawl-scores"></ul></div></div>`,
   pop: (v) => `<div class="pop">${BOTTLE}<div><div class="huge" data-live="pop">10</div>
     <div class="tags">${Object.entries(v.banked).map(([id, n]) => tag(id, ` ${n}`)).join("")}</div></div></div>`,
   lone: (v) => `<h1>Pick 1 to ${v.max}</h1><div class="numbers">${Array.from({ length: v.max }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>
@@ -42,6 +45,10 @@ const rows = (items) => `<ol class="rows">${items.map(([id, text, good], i) =>
 const byGain = (ids) => [...ids].sort((a, b) => person(b).gain - person(a).gain);
 
 const reveal = {
+  brawl(r) {
+    const order = [...state.playing].sort((a, b) => r.points[b] - r.points[a]);
+    return `<h1>${r.points[order[0]] ? `${name(order[0])} rules the board.` : "Nobody moved?"}</h1>${rows(order.map((id, i) => [id, `${r.points[id]} on the board, ${r.hits[id]} captured`, i === 0]))}`;
+  },
   pop(r) {
     const safe = byGain(Object.keys(r.banked));
     const greedy = state.playing.filter((id) => !(id in r.banked));
@@ -167,8 +174,19 @@ function draw() {
   setHTML($("join-corner"), join && state.phase !== "lobby" ? `<span>Join in<br><b>${url()}</b></span><img src="${join[0].qr}" alt="QR code to join">` : "");
   document.querySelector('[data-tv="pause"]').textContent = state.pauseBy ? "Resume" : "Pause";
 
+  if (state.phase === "play" && state.view && state.game.id === "brawl") moveBrawl();
   if (state.phase === "play" && state.view && state.game.id === "bomb") moveBombs();
   if (state.phase === "play" && state.view && state.game.id === "tug") stage.style.setProperty("--pull", state.view.pull);
+}
+
+function moveBrawl() {
+  const v = state.view;
+  const place = (sq) => `left:${((sq % v.size) * 100) / v.size}%;top:${(Math.floor(sq / v.size) * 100) / v.size}%`;
+  setHTML($("gems"), v.gems.map((g) => `<div style="${place(g)}">💎</div>`).join(""));
+  for (const token of stage.querySelectorAll(".token")) token.style.cssText = place(v.pos[token.dataset.token]);
+  setHTML($("piece"), `${PIECE_ICONS[v.piece]} ${v.piece}s`);
+  setHTML($("hit"), v.last ? `${name(v.last.by)} captured ${name(v.last.victim)}` : "&nbsp;");
+  setHTML($("brawl-scores"), Object.keys(v.points).sort((a, b) => v.points[b] - v.points[a]).map((id) => `<li>${tag(id)}<strong>${v.points[id]}</strong></li>`).join(""));
 }
 
 function moveBombs() {
@@ -204,6 +222,11 @@ function react() {
   const v = state.view;
   const old = was.view;
   if (!v || !old || state.round !== was.round) return;
+  if (state.game.id === "brawl") {
+    if (v.last?.n !== old.last?.n) { sounds.trap(); noise({ length: 0.25, volume: 0.5, cutoff: 900 }); }
+    else if (String(v.gems) !== String(old.gems)) sounds.blip();
+    if (v.piece !== old.piece) sounds.intro();
+  }
   if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();
   if (state.game.id === "bomb" && v.out.length > old.out.length) sounds.boom();
   else if (state.game.id === "bomb" && String(v.holders) !== String(old.holders)) sounds.pass();

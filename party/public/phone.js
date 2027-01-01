@@ -27,6 +27,13 @@ const numbers = (from, to, mine) => `<div class="grid numbers">${Array.from({ le
 const note = (text) => `<p class="note">${text}</p>`;
 
 const play = {
+  brawl(v) {
+    const at = (sq) => Object.keys(v.pos).find((id) => v.pos[id] === sq);
+    return `<h1>${PIECE_ICONS[v.piece]} You're a ${v.piece}</h1><div class="board" style="--n:${v.size}">${Array.from({ length: v.size ** 2 }, (_, i) => {
+      const who = at(i);
+      return `<button data-square="${i}" class="${(i + Math.floor(i / v.size)) % 2 ? "dark" : ""} ${v.moves.includes(i) ? "legal" : ""} ${who === state.you ? "me" : ""}">${who ? person(who).face : v.gems.includes(i) ? "💎" : ""}</button>`;
+    }).join("")}</div>${note(`Tap a lit square. 💎 is 10, landing on someone is 20. You have ${v.points[state.you]}.`)}`;
+  },
   pop: (v) => (state.you in v.banked
     ? `<h1 class="huge">${v.banked[state.you]}</h1>${note("Banked. Now watch the greedy ones.")}`
     : `<div class="huge" data-live="pop">10</div>${tapButton("Bank it")}`),
@@ -115,6 +122,8 @@ function react() {
   if (!was) return;
   if (state.phase === "play" && was.phase !== "play") { unsentTaps = 0; buzz(60); }
   const holding = (s) => s.phase === "play" && s.game.id === "bomb" && s.view?.holders.includes(s.you);
+  const hit = state.phase === "play" && state.game.id === "brawl" && state.view?.last;
+  if (hit && hit.victim === state.you && hit.n !== was.view?.last?.n) buzz([200, 50, 200]);
   if (holding(state) && !holding(was)) buzz([120, 60, 120]);
   if (state.phase === "reveal" && state.game.id === "bomb" && was.phase === "play" && state.reveal.out.includes(state.you)) buzz(900);
   if (state.phase === "pick" && was.phase !== "pick" && state.pick.by === state.you) buzz([80, 60, 80]);
@@ -137,6 +146,8 @@ setInterval(() => {
 stage.addEventListener("pointerdown", (e) => {
   const pass = e.target.closest("[data-pass]");
   if (pass) return send(pass.dataset.pass);
+  const square = e.target.closest("[data-square]");
+  if (square) { buzz(15); return send(Number(square.dataset.square)); }
   const button = e.target.closest("[data-tap]");
   if (!button || state.phase !== "play") return;
   tap();

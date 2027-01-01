@@ -17,6 +17,7 @@ const name = (id) => esc(person(id).name);
 const face = (id, cls = "") => `<span class="face ${cls}">${person(id).face}</span>`;
 const tag = (id, extra = "") => `<span class="tag">${face(id)}<b>${name(id)}</b>${extra}</span>`;
 const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const PIECE_ICONS = { knight: "♞", bishop: "♝", rook: "♜", queen: "♛" };
 const seconds = (ms, places = 2) => (ms / 1000).toFixed(places);
 const ranked = () => [...state.players].sort((a, b) => b.score - a.score);
 const stakes = () => ({ 2: "Double points", 3: "Triple points" })[state.multiplier] || "";
