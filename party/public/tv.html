@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One More Round</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="tv">
+  <header>
+    <div id="where"></div>
+    <div id="law"></div>
+    <div id="to-midnight"></div>
+    <div id="timer" hidden></div>
+  </header>
+  <main id="stage"></main>
+  <footer>
+    <ul id="people"></ul>
+    <div id="join-corner"></div>
+  </footer>
+  <nav id="controls" aria-label="Host controls">
+    <button data-tv="sound">Turn on sound</button>
+    <button data-tv="pause">Pause</button>
+    <button data-tv="skip">Skip game</button>
+    <button data-tv="end">End match</button>
+    <button data-tv="full">Full screen</button>
+  </nav>
+  <p id="offline" hidden>Lost the game server. Is it still running on the laptop?</p>
+  <div id="emoji" aria-hidden="true"></div>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="shared.js"></script>
+  <script src="effects.js"></script>
+  <script src="tv.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>One More Round</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="phone">
+  <header id="bar" hidden>
+    <span id="me"></span>
+    <button id="pause">Pause</button>
+    <span id="timer" hidden></span>
+  </header>
+  <p id="offline" role="status" hidden>Reconnecting…</p>
+  <form id="join" hidden>
+    <h1>One More Round</h1>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="12" autocomplete="off" enterkeyhint="go">
+    <p>Your face</p>
+    <div id="faces"></div>
+    <p id="join-error" class="error" role="alert"></p>
+    <button class="big">Join</button>
+  </form>
+  <main id="stage"></main>
+  <div id="reactions" hidden>
+    <button>😂</button><button>🔥</button><button>💀</button><button>🐍</button><button>👏</button><button>😭</button>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="shared.js"></script>
+  <script src="phone.js"></script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+const socket = io({ auth: { tv: true } });
+const stage = $("stage");
+let join = null;
+let before = null;
+
+// ---------- Games, while playing ----------
+
+const BOTTLE = `<svg class="bottle" viewBox="0 0 120 300" aria-hidden="true">
+  <path d="M44 6h32v26H44z" fill="#c98f52"/><path d="M40 30h40v14H40z" fill="#16131f"/>
+  <path d="M45 44h30v62c0 20 29 28 29 62v112c0 9-5 14-14 14H30c-9 0-14-5-14-14V168c0-34 29-42 29-62z" fill="#1f7a4c"/>
+  <path d="M16 186h88v62H16z" fill="#fff6e0"/><path d="M60 196l6 13 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z" fill="#16131f"/></svg>`;
+
+const play = {
+  pop: (v) => `<div class="pop">${BOTTLE}<div><div class="huge" data-live="pop">10</div>
+    <div class="tags">${Object.entries(v.banked).map(([id, n]) => tag(id, ` ${n}`)).join("")}</div></div></div>`,
+  lone: (v) => `<h1>Pick 1 to ${v.max}</h1><div class="numbers">${Array.from({ length: v.max }, (_, i) => `<span>${i + 1}</span>`).join("")}</div>
+    <p class="say">Tell everyone what you're picking. Lie if you like.</p>`,
+  stop: (v) => `<p class="say">Stop it at</p><h1 class="huge">${seconds(v.target)}</h1><div class="clock" data-live="stop"></div>`,
+  draw: (v) => `<div class="word ${v.word === "GO" ? "go" : ""}">${v.word}</div>
+    <div class="tags">${v.early.map((id) => tag(id, " too early")).join("")}</div>`,
+  bomb: () => `<div class="ring">${state.playing.map((id, i) => {
+    const angle = (i / state.playing.length) * Math.PI * 2 - Math.PI / 2;
+    return `<div class="seat" data-seat="${id}" style="left:${50 + 42 * Math.cos(angle)}%;top:${50 + 38 * Math.sin(angle)}%">${face(id)}<b>${name(id)}</b></div>`;
+  }).join("")}<div class="bomb">💣</div><div class="bomb">💣</div></div>`,
+  steal: (v) => `<h1>Look them in the eye.</h1><div class="pairs">${v.groups.map((g) => `<div class="pair">${g.map((id) => tag(id)).join("")}</div>`).join("")}</div>
+    <p class="say">Talk. Promise. Change your mind until the last second.</p>`,
+  tug: (v) => `<div class="tug"><ul>${v.teams[0].map((id) => `<li>${tag(id)}</li>`).join("")}</ul><div class="rope"><i></i></div>
+    <ul>${v.teams[1].map((id) => `<li>${tag(id)}</li>`).join("")}</ul></div>`,
+  likely: (v) => `<p class="say">Who is most likely to</p><h1>${esc(v.prompt)}?</h1>`,
+  faker: (v) => (v.stage === "answer"
+    ? `<h1>Answer the question on your phone.</h1><p class="say">One of you has a different question. Keep your screen to yourself.</p>`
+    : `<p class="say">The real question was</p><h1>${esc(v.question)}</h1>${answers(v.answers)}<p class="say">Somebody answered something else. Who?</p>`),
+};
+
+const answers = (given, mark) => `<div class="cards">${state.playing.map((id) =>
+  `<div class="card ${mark === id ? "marked" : ""}">${face(id)}<b>${name(id)}</b><strong>${given[id] ?? "–"}</strong></div>`).join("")}</div>`;
+
+// ---------- Games, results ----------
+
+const rows = (items) => `<ol class="rows">${items.map(([id, text, good], i) =>
+  `<li class="${good ? "good" : ""}" style="--i:${items.length - 1 - i}">${tag(id)}<span>${text}</span><strong>${person(id).gain ? `+${person(id).gain}` : "0"}</strong></li>`).join("")}</ol>`;
+const byGain = (ids) => [...ids].sort((a, b) => person(b).gain - person(a).gain);
+
+const reveal = {
+  pop(r) {
+    const safe = byGain(Object.keys(r.banked));
+    const greedy = state.playing.filter((id) => !(id in r.banked));
+    return `<h1>${r.popped ? `Popped at ${r.popValue}!` : `Everyone's out. It would have popped at ${r.popValue}.`}</h1>
+      ${rows([...safe.map((id) => [id, `banked ${r.banked[id]}`, true]), ...greedy.map((id) => [id, "soaked"])])}`;
+  },
+  lone(r) {
+    const at = (n) => Object.keys(r.picks).filter((id) => r.picks[id] === n);
+    const best = Math.max(0, ...Object.values(r.picks).filter((n) => at(n).length === 1));
+    return `<h1>${best ? `${name(at(best)[0])} got away with ${best}.` : "Nobody gets a thing."}</h1>
+      <div class="columns">${Array.from({ length: r.max }, (_, i) => {
+        const who = at(i + 1);
+        return `<div class="${who.length > 1 ? "clash" : who.length ? "alone" : ""}" style="--i:${i}">${who.map((id) => `<div class="stacked">${face(id)}<b>${name(id)}</b></div>`).join("")}<span>${i + 1}</span></div>`;
+      }).join("")}</div>`;
+  },
+  stop(r) {
+    const off = (id) => r.times[id] - r.target;
+    const order = Object.keys(r.times).sort((a, b) => Math.abs(off(a)) - Math.abs(off(b)));
+    const never = state.playing.filter((id) => !(id in r.times));
+    return `<h1>The target was ${seconds(r.target)}</h1>${rows([
+      ...order.map((id, i) => [id, `${seconds(r.times[id])} <small>${off(id) < 0 ? "early" : "late"} by ${seconds(Math.abs(off(id)))}</small>`, i === 0]),
+      ...never.map((id) => [id, "never stopped"])])}`;
+  },
+  draw(r) {
+    const quick = Object.keys(r.taps).filter((id) => r.taps[id] !== "early").sort((a, b) => r.taps[a] - r.taps[b]);
+    const rest = state.playing.filter((id) => !quick.includes(id));
+    return `<h1>${quick.length ? `${name(quick[0])} is the fastest.` : "Everybody fell for it."}</h1>${rows([
+      ...quick.map((id, i) => [id, `${seconds(r.taps[id], 3)} s`, i === 0]),
+      ...rest.map((id) => [id, r.taps[id] === "early" ? "fell for a trap" : "asleep"])])}`;
+  },
+  bomb: (r) => `<div class="blast">💥</div><h1>${list(r.out.map(name))} blew up.</h1>
+    ${rows(byGain(state.playing).map((id) => [id, r.out.includes(id) ? "toast" : `held it ${seconds(r.held[id] || 0, 1)} s`, !r.out.includes(id) && r.held[id] > 0]))}`,
+  steal: (r) => `<div class="pairs">${r.groups.map((g, i) => {
+    const thieves = g.filter((id) => r.steal[id]);
+    const result = !thieves.length ? "True friends." : g.length === 1 ? "Nobody to betray."
+      : thieves.length === 1 ? `${name(thieves[0])} takes everything.` : "Greed. Nobody gets a thing.";
+    return `<div class="pair shown" style="--i:${i * Math.min(2, 6 / r.groups.length)}">${g.map((id) => `<span class="choice ${r.steal[id] ? "steal" : "split"}">${tag(id)}<strong>${r.steal[id] ? "Steal" : "Split"}</strong></span>`).join("")}<p>${result}</p></div>`;
+  }).join("")}</div>`,
+  tug(r) {
+    const mvp = Object.keys(r.taps).sort((a, b) => r.taps[b] - r.taps[a])[0];
+    return `<h1>${r.winner < 0 ? "Dead even!" : `${list(r.teams[r.winner].map(name))} ${r.teams[r.winner].length > 1 ? "win" : "wins"} the rope.`}</h1>
+      ${mvp ? `<p class="say">${name(mvp)} did the most work: ${r.taps[mvp]} taps.</p>` : ""}
+      ${rows(byGain(state.playing).map((id) => [id, `${r.taps[id] || 0} taps`, r.teams[r.winner]?.includes(id)]))}`;
+  },
+  likely(r) {
+    const got = (id) => Object.keys(r.votes).filter((v) => r.votes[v] === id);
+    const order = state.playing.filter((id) => got(id).length).sort((a, b) => got(b).length - got(a).length);
+    return `<p class="say">Most likely to ${esc(r.prompt)}</p><h1>${r.top.length ? `${list(r.top.map(name))}. Obviously.` : "You can't agree on anything."}</h1>
+      <ol class="rows votes">${order.map((id, i) => `<li class="${r.top.includes(id) ? "good" : ""}" style="--i:${order.length - 1 - i}">${tag(id)}<span>${got(id).map((v) => face(v)).join("")}</span><strong>${got(id).length}</strong></li>`).join("")}</ol>`;
+  },
+  faker(r) {
+    const right = state.playing.filter((id) => r.votes[id] === r.faker);
+    return `<p class="say">The faker was</p><h1 class="late">${face(r.faker)} ${name(r.faker)}</h1>
+      <p class="say late">They were asked: “${esc(r.fake)}”</p>${answers(r.answers, r.faker)}
+      <p class="say late">${r.caught ? "Caught." : "And they got away with it."} ${right.length ? `${list(right.map(name))} saw through it.` : "Nobody saw it."}</p>`;
+  },
+};
+
+// ---------- Between games ----------
+
+const url = () => esc((join?.[0]?.url || "").replace("http://", ""));
+
+function lobby() {
+  const ready = state.players.filter((p) => p.online).length >= 2;
+  return `<div class="lobby"><div><h1 class="title">One<br>More<br>Round</h1>
+    <p class="say">${ready ? "Anyone can start from their phone." : "Needs 2 people. Best with 4 or more."}</p>
+    <button class="big" data-tv="start" ${ready ? "" : "disabled"}>Start</button></div>
+    ${join ? `<div class="scan"><img src="${join[0].qr}" alt="QR code to join"><strong>${url()}</strong>
+      ${join.length > 1 ? `<button data-tv="address">Phones can't open it? Try another address</button>` : "<span>Scan to play. Same Wi-Fi as this laptop.</span>"}</div>` : ""}</div>`;
+}
+
+const pickScreen = () => `<h1>${face(state.pick.by)} ${name(state.pick.by)}, you pick the next game.</h1>
+  <p class="say">${state.round > 1 ? "Last place gets to choose." : ""} ${stakes()}</p>
+  <div class="posters">${state.pick.options.map((g) => `<div style="background:${g.color}"><strong>${esc(g.name)}</strong><span>${esc(g.rule)}</span></div>`).join("")}</div>`;
+
+const introScreen = () => `${stakes() ? `<p class="stamp">${stakes()}</p>` : ""}<h1 class="huge">${esc(state.game.name)}</h1><p class="say rule">${esc(state.game.rule)}</p>`;
+
+function board() {
+  const top = Math.max(1, ...state.players.map((p) => p.score));
+  const left = state.rounds - state.round;
+  return `<h1>${left === 0 ? "And that's it." : left === 1 ? "Last round next. Triple points." : `${left} rounds to go`}</h1>
+    <ol class="race">${ranked().map((p) => `<li>${tag(p.id)}<div><i style="--from:${(p.score - p.gain) / top};--to:${p.score / top}"></i></div><strong>${p.score}</strong></li>`).join("")}</ol>`;
+}
+
+function finalScreen() {
+  const f = state.final;
+  const champ = person(f.winners[0]);
+  return `<div class="final"><div><div class="crowned">👑${f.winners.map((id) => face(id)).join("")}</div>
+      <h1>${list(f.winners.map(name))} ${f.winners.length > 1 ? "share" : "takes"} the crown</h1>
+      <p class="say">${champ.score} points${champ.streak > 1 ? `. That's ${champ.streak} in a row. Somebody stop them.` : ""}</p>
+      <div class="law-box">${state.law ? `<small>${esc(state.law.by)}'s law for the next match</small><b>${esc(state.law.text)}</b>` : `<small>${esc(champ.name)} is choosing a law for the next match</small>${f.laws.map((l) => `<span>${esc(l)}</span>`).join("")}`}</div></div>
+    <div><ul class="awards">${f.awards.map((a, i) => `<li style="--i:${i}">${face(a.id)}<div><strong>${a.title}</strong><span>${name(a.id)} ${a.why}</span></div></li>`).join("")}</ul>
+      <p class="again"><b>One more round?</b> ${f.again.length} of ${state.players.filter((p) => p.online).length} are in. It starts by itself.</p></div></div>`;
+}
+
+const midnightScreen = () => `<div class="midnight"><p class="say" data-live="midnight-label"></p><div class="count" data-live="midnight"></div></div>`;
+
+function render() {
+  const phase = state.phase;
+  if (phase === "lobby") return lobby();
+  if (phase === "pick") return pickScreen();
+  if (phase === "intro") return introScreen();
+  if (phase === "play") return state.view ? play[state.game.id](state.view) : "";
+  if (phase === "reveal") return reveal[state.game.id](state.reveal);
+  if (phase === "board") return board();
+  if (phase === "final") return finalScreen();
+  if (phase === "midnight") return midnightScreen();
+  return `<h1 class="huge">Paused</h1><p class="say">${esc(state.pauseBy || "")} needed a minute. Anyone can resume.</p>`;
+}
+
+const finished = (v) => (Array.isArray(v?.done) ? v.done : []);
+
+function draw() {
+  paint();
+  setHTML(stage, render());
+
+  const inMatch = !["lobby", "midnight"].includes(state.phase);
+  $("where").textContent = inMatch ? `Round ${state.round} of ${state.rounds}${stakes() ? ` · ${stakes()}` : ""}` : "";
+  $("law").textContent = state.law && inMatch && state.phase !== "final" ? `${state.law.by}'s law: ${state.law.text}` : "";
+  const people = state.phase === "lobby" ? state.players : ranked();
+  setHTML($("people"), people.map((p) => `<li class="${p.online ? "" : "away"} ${finished(state.view).includes(p.id) ? "done" : ""}">
+    <button data-kick="${p.id}" title="Remove ${esc(p.name)}">${face(p.id)}<b>${esc(p.name)}</b>${p.crowns ? `<span>👑${p.crowns}</span>` : ""}${inMatch ? `<span>${p.score}</span>` : ""}</button></li>`).join(""));
+  setHTML($("join-corner"), join && state.phase !== "lobby" ? `<span>Join in<br><b>${url()}</b></span><img src="${join[0].qr}" alt="QR code to join">` : "");
+  document.querySelector('[data-tv="pause"]').textContent = state.pauseBy ? "Resume" : "Pause";
+
+  if (state.phase === "play" && state.view && state.game.id === "bomb") moveBombs();
+  if (state.phase === "play" && state.view && state.game.id === "tug") stage.style.setProperty("--pull", state.view.pull);
+}
+
+function moveBombs() {
+  const { holders, out } = state.view;
+  for (const seat of stage.querySelectorAll(".seat")) {
+    seat.classList.toggle("holding", holders.includes(seat.dataset.seat));
+    seat.classList.toggle("out", out.includes(seat.dataset.seat));
+  }
+  stage.querySelectorAll(".bomb").forEach((bomb, i) => {
+    const seat = stage.querySelector(`[data-seat="${holders[i]}"]`);
+    bomb.hidden = !seat;
+    if (seat) Object.assign(bomb.style, { left: seat.style.left, top: seat.style.top });
+  });
+}
+
+// ---------- Sound and effects when things change ----------
+
+function react() {
+  const was = before;
+  before = state;
+  if (!was) return;
+  if (state.players.length > was.players.length) sounds.join();
+  if (state.phase !== was.phase) {
+    if (state.phase === "intro") sounds.intro();
+    if (state.phase === "final" && was.phase !== "midnight") { sounds.fanfare(); confetti(); }
+    if (state.phase === "reveal") {
+      if (state.game.id === "pop" && state.reveal.popped) { sounds.pop(); burst(innerWidth / 2, innerHeight / 2, { color: "#fff6e0", count: 160, power: 15 }); }
+      else if (state.game.id === "bomb") sounds.boom();
+      else sounds.reveal();
+    }
+    return;
+  }
+  const v = state.view;
+  const old = was.view;
+  if (!v || !old || state.round !== was.round) return;
+  if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();
+  if (state.game.id === "bomb" && v.out.length > old.out.length) sounds.boom();
+  else if (state.game.id === "bomb" && String(v.holders) !== String(old.holders)) sounds.pass();
+  if (finished(v).length > finished(old).length) sounds.blip();
+  if (state.game.id === "pop" && Object.keys(v.banked).length > Object.keys(old.banked).length) sounds.blip();
+}
+
+function onTick(left) {
+  if (left <= 5 && left > 0 && state.phase === "play") sounds.tick();
+}
+
+let nextBombTick = 0;
+let lastMidnight = null;
+let nextFirework = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!state) return;
+  const live = (key) => stage.querySelector(`[data-live="${key}"]`);
+  const id = state.phase === "play" ? state.game.id : null;
+  if (id === "pop" && state.view) {
+    const t = Math.max(0, elapsed());
+    live("pop").textContent = Math.round(10 * Math.exp((state.view.rate * t) / 1000));
+    stage.style.setProperty("--shake", Math.min(1, t / 14000));
+  }
+  if (id === "stop" && state.view) {
+    const t = Math.max(0, elapsed());
+    live("stop").textContent = t < state.view.hideAt ? seconds(t) : "?.??";
+  }
+  if (id === "bomb" && state.view && now > nextBombTick) {
+    sounds.bombTick();
+    nextBombTick = now + Math.max(110, 700 - elapsed() / 30);
+  }
+  if (state.phase === "midnight") {
+    const left = toMidnight();
+    live("midnight-label").textContent = left > 10 ? "Find your people. Midnight in" : left > 0 ? "" : "Happy New Year";
+    live("midnight").textContent = left > 10 ? clockText(left) : left > 0 ? left : state.newYear;
+    if (left !== lastMidnight && left <= 10 && left > 0) sounds.bell();
+    if (left <= 0 && lastMidnight > 0) { sounds.fanfare(); confetti(); }
+    if (left <= 0 && now > nextFirework) { firework(); nextFirework = now + 250 + Math.random() * 500; }
+    lastMidnight = left;
+  }
+}
+requestAnimationFrame(frame);
+setInterval(() => {
+  if (!state) return;
+  const left = toMidnight();
+  $("to-midnight").textContent = left > 0 && left < 6 * 3600 && state.phase !== "midnight" ? `Midnight in ${clockText(left)}` : "";
+}, 250);
+
+// ---------- Connection and controls ----------
+
+socket.on("state", (next) => { state = next; syncClocks(); draw(); react(); });
+socket.on("join-options", (options) => { join = options; if (state) draw(); });
+socket.on("connect", () => { $("offline").hidden = true; });
+socket.on("disconnect", () => { $("offline").hidden = false; });
+socket.on("emoji", (emoji, from) => {
+  const el = document.createElement("span");
+  el.innerHTML = `${esc(emoji)}<b>${esc(from)}</b>`;
+  el.style.left = `${5 + Math.random() * 88}%`;
+  $("emoji").append(el);
+  setTimeout(() => el.remove(), 3200);
+});
+
+document.addEventListener("click", (e) => {
+  soundOn();
+  document.querySelector('[data-tv="sound"]').hidden = true;
+  const kick = e.target.closest("[data-kick]");
+  if (kick && confirm(`Remove ${person(kick.dataset.kick).name} from the game?`)) return socket.emit("tv", "kick", kick.dataset.kick);
+  const action = e.target.closest("[data-tv]")?.dataset.tv;
+  if (action === "full") {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } else if (action === "address") {
+    join.push(join.shift());
+    draw();
+  } else if (action && action !== "sound") socket.emit("tv", action);
+});
+let idle;
+document.addEventListener("mousemove", () => {
+  document.body.classList.add("moving");
+  clearTimeout(idle);
+  idle = setTimeout(() => document.body.classList.remove("moving"), 2500);
+});
