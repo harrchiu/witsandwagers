@@ -51,6 +51,9 @@ const HOLDS = [["●", "#d2231a"], ["▲", "#1f4fd8"], ["■", "#137a3a"], ["◆
 const FALL_MS = 1500;
 
 const play = {
+  missing: (v) => (v.stage === "answer" ? `<h1 class="huge">${v.gone}</h1>${note(v.mine === v.gone ? "You got it!" : "That's the one that went.")}`
+    : v.mine ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}`
+    : v.stage === "find" ? `<h1>What's gone?</h1><div class="answers two-by-two thing-picks">${v.options.map((x) => now(x, x)).join("")}</div>` : `<h1>Watch the TV</h1>`),
   climb: (v) => `<div class="your-hold">Your holds: <span style="color:${HOLDS[v.mark][1]}">${HOLDS[v.mark][0]}</span></div><div class="climb">${[...v.rows].reverse().map((row, r) =>
     row.map((h, i) => (r === v.rows.length - 1 ? now({ n: v.n, i }, HOLDS[h][0], "next", false).replace("<button", `<button style="color:${HOLDS[h][1]}"`) : `<span style="color:${HOLDS[h][1]}">${HOLDS[h][0]}</span>`)).join("")).join("")}</div>
     <div class="pump"><i data-live="pump"></i></div>${note("Arms fill up as you climb. Slow down to shake out.")}`,

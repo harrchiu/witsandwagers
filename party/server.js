@@ -101,13 +101,14 @@ const FAVORITE = process.env.FAVORITE || "chairs";
 const SAVE_FILE = process.env.SAVE_FILE || path.join(__dirname, ".tonight.json");
 function save() {
   const seats = [...players].map(([key, { id, name, face, crowns, streak }]) => [key, { id, name, face, crowns, streak }]);
-  fs.writeFile(SAVE_FILE, JSON.stringify({ at: Date.now(), nextId, timesPlayed, seats }), () => {});
+  fs.writeFile(SAVE_FILE, JSON.stringify({ at: Date.now(), nextId, timesPlayed, decks, seats }), () => {});
 }
 try {
   const saved = JSON.parse(fs.readFileSync(SAVE_FILE, "utf8"));
   if (Date.now() - saved.at < 12 * 3600 * 1000) {
     nextId = saved.nextId;
     Object.assign(timesPlayed, saved.timesPlayed);
+    Object.assign(decks, saved.decks);
     for (const [key, p] of saved.seats) players.set(key, { ...p, score: 0, gain: 0, stats: {}, sockets: new Set() });
   }
 } catch { /* nothing saved yet */ }
@@ -117,13 +118,13 @@ function nextRound() {
   if (here.length < 2) return toLobby();
   for (const p of all()) p.gain = 0;
   s.round++;
-  const allowed = Object.keys(games).filter((id) => here.length >= (games[id].min || 2));
+  const allowed = Object.keys(games).filter((id) => !games[id].benched && here.length >= (games[id].min || 2));
   let fresh = allowed.filter((id) => !s.played.includes(id));
   if (!fresh.length) fresh = allowed.filter((id) => id !== s.played.at(-1));
-  const opener = order.findIndex((id) => allowed.includes(id));
+  const opener = order.findIndex((id) => here.length >= (games[id].min || 2));
   if (opener >= 0) return intro(order.splice(opener, 1)[0]);
   // Games seen least tonight come first, starting with the newest ones.
-  const seen = (id) => (timesPlayed[id] ?? -Number(games[id].isNew || 0)) + (games[id].brainy ? 1.5 : 0);
+  const seen = (id) => (timesPlayed[id] ?? -Number(games[id].isNew || 0)) + (games[id].brainy ? 1.5 : 0) - (games[id].lively ? 1 : 0);
   const ranked = shuffle(fresh).sort((a, b) => seen(a) - seen(b));
   const firstBrainy = ranked.find((id) => games[id].brainy);
   let options = ranked.filter((id) => !games[id].brainy || id === firstBrainy).slice(0, 3);

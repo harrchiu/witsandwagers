@@ -70,7 +70,7 @@ If someone switches phones, they join with the same name and the host taps "Let 
 
 # One More Round
 
-A second game in this repo: 32 quick phone games, back to back. It uses the same install.
+A second game in this repo: 23 quick phone games, back to back. It uses the same install.
 
 1. Run `npm run party`.
 2. Open http://localhost:4000/tv on the TV, click "Turn on sound", then "Full screen".
@@ -87,6 +87,7 @@ Try it with `MIDNIGHT_IN=60 npm run party`.
 
 - Move the mouse on the TV page for Pause, Skip game and End match. Click a name to remove someone.
 - Add in-jokes about your friends in `party/content.js`, then restart.
+- Some games are benched. Bring one back by deleting its name from the list at the bottom of `party/games.js`.
 - Settings (environment variables): `ROUNDS`, `PORT`, `HOST_IP`.
 - Players, crowns and which games came up are kept for 12 hours in `party/.tonight.json`, so you can restart mid-party.
   Delete it to start fresh. Scores in the current match are lost.

@@ -222,13 +222,14 @@ module.exports = (byPlace, sprint) => {
   };
 
   // ---------- Quizzes ----------
-  const quiz = (pairs, flipText) => (ctx) => {
-    const [[text, answer], ...others] = ctx.shuffle(pairs);
-    const options = ctx.shuffle([answer, ...others.slice(0, 3).map(([, a]) => a)]);
-    return { text: flipText ? flipText(text) : text, options, ok: [options.indexOf(answer)] };
+  const quiz = (deck, pairs) => (ctx, id) => {
+    const [text, answer] = ctx.draw(`${deck} ${id}`, pairs);
+    const wrong = ctx.shuffle(pairs.map(([, a]) => a).filter((a) => a !== answer)).slice(0, 3);
+    const options = ctx.shuffle([answer, ...wrong]);
+    return { text, options, ok: [options.indexOf(answer)] };
   };
-  const movies = sprint({ name: "Emoji Movies", color: "#ffb86b", title: "needs to go outside more.", seconds: 25, layout: "words", rule: "Name the movie from the emoji. Mistakes freeze you.", make: quiz(MOVIES) });
-  const capitals = sprint({ name: "Capital Gains", color: "#8ee3d1", title: "owns a globe.", seconds: 25, layout: "words", rule: "Tap the capital city. Mistakes freeze you.", make: quiz(CAPITALS) });
+  const movies = sprint({ name: "Emoji Movies", color: "#ffb86b", title: "needs to go outside more.", seconds: 25, layout: "words", rule: "Name the movie from the emoji. Mistakes freeze you.", make: quiz("movies", MOVIES) });
+  const capitals = sprint({ name: "Capital Gains", color: "#8ee3d1", title: "owns a globe.", seconds: 25, layout: "words", rule: "Tap the capital city. Mistakes freeze you.", make: quiz("capitals", CAPITALS) });
   movies.isNew = capitals.isNew = 2;
 
   return { climb, lights, dodge, snatch, cards, rps, movies, capitals };

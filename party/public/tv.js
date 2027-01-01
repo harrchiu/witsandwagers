@@ -18,6 +18,7 @@ const crowd = (out, extra = () => "") => `<div class="tags">${state.playing.map(
 const CARD = (n) => ({ 11: "J", 12: "Q", 13: "K", 14: "A" })[n] || n;
 
 const play = {
+  missing: (v) => `<h1>${{ look: "Remember these", dark: "Lights out…", find: "What's gone?", answer: `It was the ${v.gone}` }[v.stage]}</h1>${v.stage === "answer" ? scoreList(v.scores) : `<div class="things">${v.items.map((x) => `<span>${x}</span>`).join("") || "&nbsp;"}</div><p class="say">${v.lap} of ${v.laps}</p>`}`,
   climb: (v) => lanes(v, "wall"),
   lights: (v) => `<h1 class="huge light ${v.green ? "green" : "red"}">${v.green ? "RUN!" : "STOP!"}</h1>${lanes(v, "track")}`,
   dodge: (v) => `<h1 class="huge">${state.playing.length - v.out.length} left</h1>${crowd(v.out)}`,
@@ -264,6 +265,7 @@ function react() {
   if (state.game.id === "lights" && v.green !== old.green) (v.green ? sounds.go : sounds.trap)();
   if (state.game.id === "snatch" && v.item && v.item.n !== old.item?.n) sounds.blip();
   if (state.game.id === "dodge" && v.out.length > old.out.length) noise({ length: 0.4, volume: 0.7, cutoff: 500 });
+  if (state.game.id === "missing" && v.stage !== old.stage) (v.stage === "dark" ? sounds.trap : sounds.blip)();
   if (["cards", "rps"].includes(state.game.id) && v.stage !== old.stage) sounds.reveal();
   if (state.game.id === "house" && v.beat !== old.beat) sounds.blip();
   if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();

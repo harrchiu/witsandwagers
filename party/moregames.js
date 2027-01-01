@@ -14,9 +14,9 @@ module.exports = (byPlace) => {
     return {
       name, rule, color, isNew: true, kind: "sprint", revealMs: 6000,
       start(ctx) {
-        const each = (value) => Object.fromEntries(ctx.ids.map((id) => [id, value()]));
+        const each = (value) => Object.fromEntries(ctx.ids.map((id) => [id, value(id)]));
         const zero = () => 0;
-        const d = { at: each(zero), right: each(zero), wrong: each(zero), until: each(zero), q: each(() => make(ctx)) };
+        const d = { at: each(zero), right: each(zero), wrong: each(zero), until: each(zero), q: each((id) => make(ctx, id)) };
         ctx.stage(seconds, () => ctx.end());
         return d;
       },
@@ -32,7 +32,7 @@ module.exports = (byPlace) => {
           d.until[id] = ctx.elapsed() + 900;
         }
         d.at[id]++;
-        d.q[id] = make(ctx);
+        d.q[id] = make(ctx, id);
         ctx.update();
       },
       finish(d, ctx) {
@@ -44,8 +44,6 @@ module.exports = (byPlace) => {
 
   const INKS = ["red", "blue", "green", "orange"];
   const ANIMALS = ["🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🐦", "🦆", "🦉", "🐴", "🦄", "🐝", "🐙", "🦀", "🐢", "🐍", "🐳", "🦋", "🐌"];
-  const WAYS = ["up", "left", "right", "down"];
-  const OPPOSITE = { up: "down", down: "up", left: "right", right: "left" };
 
   const ink = sprint({
     name: "Liar Ink", color: "#ffd6a5", title: "sees through lies.",
@@ -63,18 +61,6 @@ module.exports = (byPlace) => {
       const options = ctx.shuffle(ANIMALS).slice(0, 25);
       const target = int(ctx, 0, 24);
       return { text: options[target], options, ok: [target] };
-    },
-  });
-
-  const opposite = sprint({
-    name: "Opposite Day", color: "#ffb3d1", title: "follows orders beautifully.", layout: "arrows",
-    rule: "Do exactly what it says. NOT left means anything but left.",
-    make(ctx) {
-      const way = ctx.pick(WAYS);
-      const kind = int(ctx, 0, 2);
-      const text = [way, `NOT ${way}`, `opposite of ${way}`][kind];
-      const good = [[way], WAYS.filter((w) => w !== way), [OPPOSITE[way]]][kind];
-      return { text, options: ["↑", "←", "→", "↓"], ok: good.map((w) => WAYS.indexOf(w)) };
     },
   });
 
@@ -319,5 +305,5 @@ module.exports = (byPlace) => {
     },
   };
 
-  return { ...require("./brain")(byPlace, sprint), ...require("./arcade")(byPlace, sprint), ink, find, opposite, whack, backstab, pot, mines, copycat, chairs };
+  return { ...require("./brain")(byPlace, sprint), ...require("./arcade")(byPlace, sprint), ink, find, whack, backstab, pot, mines, copycat, chairs };
 };

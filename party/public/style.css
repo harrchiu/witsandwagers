@@ -223,10 +223,6 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .two-by-two { grid-template-columns: 1fr 1fr; }
 .many { grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .many button { font-size: 34px; min-height: 8.5vh; border-width: 2px; }
-.arrows { grid-template-columns: repeat(3, 1fr); }
-.arrows button { font-size: 44px; }
-.arrows button:nth-child(1) { grid-area: 1 / 2; } .arrows button:nth-child(2) { grid-area: 2 / 1; }
-.arrows button:nth-child(3) { grid-area: 2 / 3; } .arrows button:nth-child(4) { grid-area: 3 / 2; }
 .holes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .holes button { height: 16vh; border-radius: 50%; background: #7a4a1e; font-size: 40px; line-height: 1; padding: 0; display: grid; place-content: center; touch-action: none; }
 .holes button.up { background: var(--paper); }
@@ -239,7 +235,6 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .prompt.many { font-size: 68px; padding: 6px; display: block; }
 .prompt.words, .answers.words button { font-size: 8.5vw; }
 .prompt.words { display: block; }
-.prompt.arrows { display: block; font-size: 10vw; }
 .answers.words { grid-template-columns: 1fr; }
 .answers.words button { min-height: 9vh; font-size: 24px; }
 .typed { font: 400 40px/1.1 Bowlby, sans-serif; }
@@ -280,3 +275,5 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .dodge button { font-size: 54px; display: grid; align-content: end; justify-content: center; background: #ffffff59; touch-action: none; }
 .falling { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
 .falling span { position: absolute; width: 33.33%; text-align: center; font-size: 54px; line-height: 1; }
+.things { display: flex; flex-wrap: wrap; justify-content: center; gap: 3vh 4vw; font-size: 20vh; line-height: 1.1; max-width: 80vw; min-height: 22vh; }
+.thing-picks button { font-size: 60px; min-height: 20vh; }

@@ -20,3 +20,22 @@ test("in the dots game, going over scores nothing", () => {
   const { points } = games.dots.finish({ answer: 40, guess: { under: 30, exact: 40, over: 41 } }, ctx);
   assert.deepEqual(points, { exact: 100, under: 70 });
 });
+
+test("nobody gets the same word twice before the list runs out", () => {
+  const decks = {};
+  const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
+  const ctx = {
+    ids: ["a"], shuffle, pick: (l) => l[0], rand: Math.random, elapsed: () => 0, stage() {}, update() {},
+    draw: (name, list) => { if (!decks[name]?.length) decks[name] = shuffle(list); return decks[name].pop(); },
+  };
+  const d = games.salad.start(ctx);
+  const seen = new Set();
+  for (let n = 0; n < 250; n++) {
+    const word = d.q.a.options[d.q.a.ok[0]];
+    assert.ok(!seen.has(word), word);
+    assert.equal(new Set(d.q.a.options).size, 4);
+    assert.equal([...word].sort().join(""), [...d.q.a.text].sort().join(""));
+    seen.add(word);
+    games.salad.input(d, "a", { n, i: d.q.a.ok[0] }, ctx);
+  }
+});

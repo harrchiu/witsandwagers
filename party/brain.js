@@ -4,7 +4,33 @@ const { makeDotsRound } = require("../shapes");
 
 const int = (ctx, low, high) => low + Math.floor(ctx.rand() * (high - low + 1));
 const SUMS = 10;
-const WORDS = ["MIDNIGHT", "BALLOON", "COUNTDOWN", "FIREWORK", "JANUARY", "DECEMBER", "CONFETTI", "DANCING", "KARAOKE", "HANGOVER", "BLANKET", "PENGUIN", "DIAMOND", "VOLCANO", "CHICKEN", "MONSTER", "PYRAMID", "TORNADO", "UNICORN", "VAMPIRE", "WIZARD", "ZOMBIE", "PANCAKE", "BURRITO", "AVOCADO", "ELEPHANT", "DINOSAUR", "SANDWICH", "UMBRELLA", "BACKPACK", "KEYBOARD", "HOSPITAL", "MUSTACHE", "SKELETON", "TREASURE", "DETECTIVE", "CROCODILE", "CHOCOLATE", "ASTRONAUT", "BUTTERFLY", "PINEAPPLE", "SPAGHETTI"];
+const WORDS = `
+  MIDNIGHT BALLOON COUNTDOWN FIREWORK JANUARY DECEMBER CONFETTI DANCING KARAOKE HANGOVER BLANKET PENGUIN
+  DIAMOND VOLCANO CHICKEN MONSTER PYRAMID TORNADO UNICORN VAMPIRE WIZARD ZOMBIE PANCAKE BURRITO AVOCADO
+  ELEPHANT DINOSAUR SANDWICH UMBRELLA BACKPACK KEYBOARD HOSPITAL MUSTACHE SKELETON TREASURE DETECTIVE
+  CROCODILE CHOCOLATE ASTRONAUT BUTTERFLY PINEAPPLE SPAGHETTI CHAMPAGNE COCKTAIL GLITTER SPARKLER FESTIVAL
+  BIRTHDAY CARNIVAL PARADE COSTUME LANTERN CANDLE TRUMPET GUITAR DRUMMER CONCERT HEADPHONES MICROPHONE
+  PLAYLIST SAXOPHONE ORCHESTRA GIRAFFE KANGAROO HEDGEHOG SQUIRREL OCTOPUS DOLPHIN LOBSTER FLAMINGO OSTRICH
+  PELICAN HAMSTER RACCOON GORILLA CHEETAH LEOPARD PANTHER BUFFALO REINDEER TORTOISE SCORPION MOSQUITO LADYBUG
+  WOODPECKER ALLIGATOR JELLYFISH STARFISH SEAHORSE PORCUPINE CHIPMUNK PEACOCK MUSHROOM BROCCOLI CUCUMBER
+  EGGPLANT POPCORN PRETZEL CUPCAKE BROWNIE LASAGNA MEATBALL DUMPLING NOODLES OMELETTE CROISSANT MILKSHAKE
+  LEMONADE ESPRESSO COCONUT BLUEBERRY CRANBERRY CINNAMON KETCHUP MUSTARD PICKLES PEPPERONI HAMBURGER
+  CHEESECAKE MARSHMALLOW WATERMELON GRAPEFRUIT AIRPORT SUITCASE PASSPORT VACATION AIRPLANE SUBMARINE
+  HELICOPTER MOTORCYCLE SCOOTER TRACTOR ROCKET SATELLITE TELESCOPE SPACESHIP GALAXY ECLIPSE METEOR GRAVITY
+  ROBOT SCIENTIST MICROSCOPE MAGNET BATTERY COMPUTER INTERNET PASSWORD TELEPHONE TELEVISION CAMERA PRINTER
+  MOUNTAIN WATERFALL DESERT JUNGLE ISLAND GLACIER AVALANCHE HURRICANE LIGHTNING THUNDER BLIZZARD SNOWMAN
+  ICICLE RAINBOW SUNSHINE SUNSET SEASHELL SANDCASTLE LIGHTHOUSE HARBOR CANYON MEADOW FOREST CAMPFIRE COMPASS
+  HAMMOCK LANDSLIDE EARTHQUAKE WHIRLPOOL QUICKSAND FOOTBALL BASEBALL BASKETBALL VOLLEYBALL BADMINTON BOWLING
+  SWIMMING WRESTLING GYMNAST MARATHON TROPHY REFEREE STADIUM SKATEBOARD SNOWBOARD SURFING CHAMPION DARTBOARD
+  CHECKMATE JOYSTICK DOCTOR DENTIST TEACHER PLUMBER CARPENTER ARCHITECT MAGICIAN COMEDIAN PRESIDENT PRINCESS
+  KNIGHT PIRATE COWBOY GANGSTER SHERIFF LIBRARIAN FIREMAN BUTCHER WAITRESS LAWYER BEDROOM KITCHEN BATHROOM
+  ELEVATOR STAIRCASE CHIMNEY FURNITURE CURTAIN PILLOW MATTRESS BLENDER TOASTER MICROWAVE DISHWASHER TOOTHBRUSH
+  SHAMPOO MIRROR SCISSORS HAMMER LADDER BUCKET WRENCH TOOLBOX DOORBELL MAILBOX NECKLACE BRACELET EARRING
+  SUNGLASSES SWEATER PAJAMAS SNEAKERS SLIPPERS RAINCOAT TUXEDO POCKET ZIPPER BUTTON LEATHER PERFUME LIPSTICK
+  HAIRCUT TATTOO WALLET JEWELRY DRAGON MERMAID WEREWOLF LEPRECHAUN PHOENIX GOBLIN WITCHCRAFT POTION DUNGEON
+  CASTLE LABYRINTH MYSTERY HAUNTED GRAVEYARD COFFIN SHADOW NIGHTMARE PROPHECY FAIRYTALE KINGDOM HOMEWORK
+  CLASSROOM NOTEBOOK CALENDAR DICTIONARY NEWSPAPER ENVELOPE LIBRARY MUSEUM THEATER CINEMA POPSICLE PLAYGROUND
+  TRAMPOLINE CAROUSEL CROSSWALK SIDEWALK SKYSCRAPER RESTAURANT SUPERMARKET`.trim().split(/\s+/);
 
 module.exports = (byPlace, sprint) => {
   // Everyone types one number; closest wins.
@@ -155,8 +181,8 @@ module.exports = (byPlace, sprint) => {
   const salad = sprint({
     name: "Word Salad", color: "#d5ee8a", title: "swallowed a dictionary.", seconds: 25,
     rule: "Unscramble the word and tap the right one. Mistakes freeze you.",
-    make(ctx) {
-      const word = ctx.pick(WORDS);
+    make(ctx, id) {
+      const word = ctx.draw(`salad ${id}`, WORDS); // everyone has their own deck, so no repeats
       const others = ctx.shuffle(WORDS.filter((w) => w !== word)).sort((a, b) => Math.abs(a.length - word.length) - Math.abs(b.length - word.length)).slice(0, 3);
       const options = ctx.shuffle([word, ...others]);
       let text = word;
@@ -166,5 +192,51 @@ module.exports = (byPlace, sprint) => {
     layout: "words",
   });
 
-  return { dots, sums, lowhigh, house, salad };
+  const THINGS = ["🍕", "🚀", "🎸", "🌵", "👻", "🎈", "🐸", "🍩", "⚽", "🎩", "🦄", "🍉", "🚗", "💎", "🧦", "🍔", "🦖", "🎁", "🪩", "🥑", "🐙", "☂️", "🔑", "🍿"];
+  const LAPS = 4;
+  const missing = {
+    name: "Who Took It?", color: "#f3b6e0", isNew: 3, kind: "missing", revealMs: 6000,
+    rule: "Look at the stuff on the TV. Something gets stolen. Tap what's gone, fast.",
+    start(ctx) {
+      const d = { lap: 0, stage: "look", items: [], gone: null, options: [], taps: {}, score: Object.fromEntries(ctx.ids.map((id) => [id, 0])) };
+      const go = () => {
+        d.lap++;
+        d.stage = "look";
+        d.taps = {};
+        d.items = ctx.shuffle(THINGS).slice(0, 3 + d.lap);
+        d.gone = ctx.pick(d.items);
+        d.options = ctx.shuffle([d.gone, ...ctx.shuffle(d.items.filter((x) => x !== d.gone)).slice(0, 3)]);
+        ctx.update();
+        ctx.after(2800, () => { d.stage = "dark"; ctx.update(); });
+        ctx.after(3500, () => { d.stage = "find"; d.items = ctx.shuffle(d.items.filter((x) => x !== d.gone)); ctx.stage(6, d.close); ctx.update(); });
+      };
+      d.close = () => {
+        if (d.stage !== "find") return;
+        d.stage = "answer";
+        ctx.update();
+        ctx.after(1800, () => (d.lap >= LAPS ? ctx.end() : go()));
+      };
+      ctx.after(0, go);
+      return d;
+    },
+    view: (d, id) => ({
+      stage: d.stage, lap: d.lap, laps: LAPS, scores: d.score, items: id || d.stage === "dark" ? [] : d.items,
+      options: d.stage === "find" ? d.options : [], mine: d.taps[id] ?? null, gone: d.stage === "answer" ? d.gone : null,
+      done: d.stage === "find" ? Object.keys(d.taps) : [],
+    }),
+    input(d, id, msg, ctx) {
+      if (d.stage !== "find" || id in d.taps || !d.options.includes(msg)) return;
+      const ahead = Object.values(d.taps).filter((x) => x === d.gone).length;
+      d.taps[id] = msg;
+      if (msg === d.gone) d.score[id] += Math.max(1, 3 - ahead);
+      if (ctx.everyone((p) => p in d.taps)) d.close();
+      else ctx.update();
+    },
+    finish: (d, ctx) => ({
+      points: byPlace(Object.entries(d.score).filter(([, n]) => n > 0).map(([id, n]) => [id, -n])),
+      reveal: { title: "notices everything.", lines: Object.fromEntries(ctx.ids.map((id) => [id, `${d.score[id]} ${d.score[id] === 1 ? "point" : "points"}`])) },
+    }),
+  };
+
+  return { missing, dots, sums, lowhigh, house, salad };
 };
