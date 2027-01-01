@@ -45,7 +45,7 @@ module.exports = (byPlace, sprint) => {
         d.at[id] = Math.max(0, d.at[id] - 2);
         d.slips[id]++;
       } else if (++d.at[id] >= TOP) return ctx.end();
-      ctx.updateSoon();
+      ctx.updateSoon(id);
     },
     finish: (d, ctx) => ({
       points: byPlace(best(d.at)),
@@ -54,12 +54,13 @@ module.exports = (byPlace, sprint) => {
   };
 
   // ---------- Red light, green light ----------
-  const GOAL = 60;
+  const GOAL = 150;
+  const STEP_MS = 110; // mashing faster than this doesn't help
   const lights = {
     name: "Red Light", color: "#9be08f", isNew: 2, kind: "lights", revealMs: 6000,
     rule: "Mash to run while the TV is green. Move on red and you get dragged back.",
     start(ctx) {
-      const d = { green: false, since: 0, at: each(ctx, () => 0), caught: each(ctx, () => 0) };
+      const d = { green: false, since: 0, at: each(ctx, () => 0), stepped: each(ctx, () => -1e9), caught: each(ctx, () => 0) };
       const flip = () => {
         d.green = !d.green;
         d.since = ctx.elapsed();
@@ -67,15 +68,19 @@ module.exports = (byPlace, sprint) => {
         ctx.after(d.green ? int(ctx, 1300, 3800) : int(ctx, 1200, 2600), flip);
       };
       ctx.after(1500, flip);
-      ctx.stage(32, () => ctx.end());
+      ctx.stage(45, () => ctx.end());
       return d;
     },
     view: (d, id) => ({ green: id ? null : d.green, scores: d.at, top: GOAL, wrong: d.caught[id] }),
     input(d, id, msg, ctx) {
+      const now = ctx.elapsed();
       if (d.green) {
+        if (now - d.stepped[id] < STEP_MS) return;
+        d.stepped[id] = now;
         if (++d.at[id] >= GOAL) return ctx.end();
-      } else if (ctx.elapsed() - d.since > 350 && d.at[id] > 0) { // time to react
-        d.at[id] = Math.max(0, d.at[id] - 6);
+      } else if (now - d.since > 350 && now - d.stepped[id] > 400 && d.at[id] > 0) { // time to react
+        d.stepped[id] = now;
+        d.at[id] = Math.max(0, d.at[id] - 15);
         d.caught[id]++;
         ctx.stat(id, "caught");
       }
@@ -85,20 +90,22 @@ module.exports = (byPlace, sprint) => {
   };
 
   // ---------- Dodge ----------
+  const LATE = 250;
   const dodge = {
     name: "Look Out!", color: "#9ec9ff", isNew: 2, kind: "dodge", revealMs: 6000, noTimer: true,
     rule: "Stuff is falling. Tap a lane to dodge. Last one standing wins.",
     start(ctx) {
-      const d = { lane: each(ctx, () => 1), out: {}, drops: [] };
+      const d = { moves: each(ctx, () => [{ at: 0, lane: 1 }]), out: {}, drops: [] };
+      d.laneAt = (id, when) => d.moves[id].findLast((m) => m.at <= when).lane;
       let at = 2600;
       let gap = 1150;
       while (at < 40000) {
         const when = at;
         const lanes = ctx.shuffle([0, 1, 2]).slice(0, ctx.rand() < 0.55 ? 2 : 1);
         d.drops.push({ at: Math.round(at), lanes, icon: ctx.pick(["🎹", "🧊", "🍾", "🪨", "🛋️"]) });
-        ctx.after(at + 60, () => { // a hair late, to forgive Wi-Fi
+        ctx.after(at + LATE, () => { // waits for taps still on their way, so Wi-Fi delay is forgiven
           const alive = ctx.ids.filter((id) => !(id in d.out));
-          const hit = alive.filter((id) => lanes.includes(d.lane[id]));
+          const hit = alive.filter((id) => lanes.includes(d.laneAt(id, when)));
           for (const id of hit) { d.out[id] = when; ctx.stat(id, "squashed"); }
           if (alive.length - hit.length <= 1) ctx.after(700, () => ctx.end());
           if (hit.length) ctx.update();
@@ -109,41 +116,49 @@ module.exports = (byPlace, sprint) => {
       ctx.after(at + 500, () => ctx.end());
       return d;
     },
-    view: (d, id, ctx) => ({ at: ctx.elapsed(), lane: d.lane[id], out: Object.keys(d.out), drops: id ? d.drops : null }),
+    view: (d, id, ctx) => ({ at: ctx.elapsed(), lane: id in d.moves ? d.moves[id].at(-1).lane : 1, lanes: id ? null : each(ctx, (p) => d.moves[p].at(-1).lane), out: Object.keys(d.out), drops: d.drops }),
     input(d, id, msg, ctx) {
-      if (![0, 1, 2].includes(msg) || id in d.out) return;
-      d.lane[id] = msg;
-      ctx.updateSoon();
+      if (!msg || ![0, 1, 2].includes(msg.lane) || id in d.out) return;
+      // The phone says when it was tapped. Believed only if it's about right.
+      const now = ctx.elapsed();
+      const at = Number.isFinite(msg.at) ? Math.min(now, Math.max(now - LATE, msg.at)) : now;
+      d.moves[id].push({ at: Math.max(at, d.moves[id].at(-1).at), lane: msg.lane });
+      ctx.tv({ mode: "dodge", id, lane: msg.lane });
     },
     finish: (d, ctx) => ({ points: byPlace(ctx.ids.map((id) => [id, -(d.out[id] ?? 1e9)])), reveal: { title: "outlasts everyone.", lines: each(ctx, (id) => (id in d.out ? `flattened after ${(d.out[id] / 1000).toFixed(1)} s` : "still standing")) } }),
   };
 
   // ---------- Snatch ----------
-  const LOOT = { "💎": 10, "💰": 25, "💣": -15 };
+  const LOOT = { "💎": 10, "💰": 25, "👑": 50, "💣": -20 };
+  const PILE = ["💎", "💎", "💎", "💎", "💰", "💰", "💣", "💣", "💣"];
   const snatch = {
     name: "Snatch!", color: "#ffe27a", isNew: 2, kind: "snatch", revealMs: 6000,
-    rule: "Loot pops up on every phone at once. First finger gets it. Don't grab the bomb.",
+    rule: "Loot pops up all over every phone. First finger gets it. Don't grab the bombs.",
     start(ctx) {
-      const d = { score: each(ctx, () => 0), item: null, n: 0, last: null };
+      const d = { score: each(ctx, () => 0), items: [], n: 0, last: null };
+      const most = Math.min(10, 4 + ctx.ids.length); // more people, more loot
       const spawn = () => {
-        const n = ++d.n;
-        d.item = { cell: int(ctx, 0, 15), icon: ctx.pick(["💎", "💎", "💎", "💰", "💣"]), n };
-        ctx.update();
-        ctx.after(1800, () => { if (d.item?.n === n) { d.item = null; ctx.update(); d.next(); } });
+        const free = range(16).filter((cell) => !d.items.some((x) => x.cell === cell));
+        if (d.items.length < most) {
+          const item = { cell: ctx.pick(free), icon: ctx.rand() < 0.04 ? "👑" : ctx.pick(PILE), n: ++d.n };
+          d.items.push(item);
+          ctx.after(item.icon === "💣" ? int(ctx, 800, 1500) : int(ctx, 1500, 3000), () => { d.items = d.items.filter((x) => x !== item); ctx.updateSoon(); });
+          ctx.updateSoon();
+        }
+        ctx.after(int(ctx, 100, 320), spawn);
       };
-      d.next = () => ctx.after(int(ctx, 350, 1500), spawn);
-      d.next();
+      ctx.after(600, spawn);
       ctx.stage(25, () => ctx.end());
       return d;
     },
-    view: (d) => ({ scores: d.score, item: d.item, last: d.last }),
+    view: (d) => ({ scores: d.score, items: d.items, last: d.last }),
     input(d, id, msg, ctx) {
-      if (!d.item || msg !== d.item.n) return;
-      d.score[id] += LOOT[d.item.icon];
-      d.last = { by: id, icon: d.item.icon, n: d.item.n };
-      d.item = null;
+      const item = d.items.find((x) => x.n === msg);
+      if (!item) return;
+      d.items = d.items.filter((x) => x !== item);
+      d.score[id] += LOOT[item.icon];
+      d.last = { by: id, icon: item.icon, n: item.n };
       ctx.update();
-      d.next();
     },
     finish: (d, ctx) => ({ points: byPlace(best(d.score)), reveal: { title: "has the stickiest fingers.", lines: each(ctx, (id) => `${d.score[id]} of loot`) } }),
   };
@@ -162,6 +177,7 @@ module.exports = (byPlace, sprint) => {
         d.flip = () => {
           if (d.stage !== "call" || d.lap !== lap) return;
           d.stage = "flip";
+          ctx.untimed();
           const old = d.card;
           while (d.card === old) d.card = int(ctx, 2, 14);
           const good = d.card > old ? "higher" : "lower";
@@ -201,6 +217,7 @@ module.exports = (byPlace, sprint) => {
         d.show = () => {
           if (d.stage !== "throw" || d.lap !== lap) return;
           d.stage = "show";
+          ctx.untimed();
           for (const id of ctx.ids) for (const other of ctx.ids) if (id !== other && d.throws[id] && (!d.throws[other] || BEATS[d.throws[id]] === d.throws[other])) d.score[id]++;
           ctx.update();
           ctx.after(3000, () => (lap >= 3 ? ctx.end() : go()));

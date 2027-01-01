@@ -17,10 +17,13 @@ const FACES = ["🦊", "🐸", "🐙", "🦄", "🐼", "🦖", "🐷", "🐵", "
 const SECONDS = { pick: 7, intro: 4.5, board: 3.5, final: 30, midnightAfter: 30 };
 const MIDNIGHT_HOLD_MS = 115000; // longer than any round, so midnight never lands in the middle of one
 
+// Pages reload themselves when this changes, so nobody is left running an old version after an update.
+const pub = path.join(__dirname, "public");
+const BUILD = crypto.createHash("sha1").update(fs.readdirSync(pub).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => fs.readFileSync(path.join(pub, f))).join("")).digest("hex").slice(0, 10);
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 5000, pingTimeout: 6000 });
-const pub = path.join(__dirname, "public");
 app.get("/tv", (req, res) => res.sendFile(path.join(pub, "tv.html")));
 app.use(express.static(pub));
 
@@ -171,7 +174,17 @@ function play() {
     },
     everyone: (test) => ids.every((id) => !ctx.online(id) || test(id)),
     update: () => { if (!mine.over) broadcast(); },
-    updateSoon() { soon ??= ctx.after(100, () => { soon = null; broadcast(); }); },
+    // Hides the countdown between the parts of a game.
+    untimed() { clearTimeout(stageTimer); s.endsAt = null; },
+    // `id` is whoever just tapped: they see the result right away, everyone else a moment later.
+    updateSoon(id) {
+      if (mine.over) return;
+      const tapper = id && byId(id);
+      if (tapper) for (const sid of tapper.sockets) { const socket = io.sockets.sockets.get(sid); if (socket) send(socket); }
+      soon ??= ctx.after(100, () => { soon = null; broadcast(); });
+    },
+    // Fast updates for the big screen only.
+    tv(data) { for (const socket of io.sockets.sockets.values()) if (socket.data.tv) socket.emit("arena", data); },
     stat(id, key, n = 1) { const p = byId(id); if (p) p.stats[key] = (p.stats[key] || 0) + n; },
     end: () => { if (!mine.over) endRound(); },
   };
@@ -208,6 +221,9 @@ function abandonRound() {
 }
 
 const AWARDS = {
+  shoved: ["Lightweight", (n) => `shoved off the ring ${times(n)}`],
+  bitten: ["Brains for Dinner", (n) => `bitten ${times(n)}`],
+  crashed: ["License Revoked", (n) => `crashed ${times(n)}`],
   fell: ["Gravity's Favorite", (n) => `fell off the wall ${times(n)}`],
   caught: ["Zero Self Control", (n) => `moved on red ${times(n)}`],
   stabs: ["Et Tu", (n) => `stabbed ${n === 1 ? "a friend" : `${n} friends`} in the back`],
@@ -291,6 +307,7 @@ setInterval(() => {
 function publicState() {
   const inGame = ["intro", "play", "reveal"].includes(s.phase);
   return {
+    build: BUILD,
     phase: s.phase,
     round: s.round,
     rounds: ROUNDS,

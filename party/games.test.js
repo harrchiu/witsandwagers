@@ -25,7 +25,7 @@ test("nobody gets the same word twice before the list runs out", () => {
   const decks = {};
   const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
   const ctx = {
-    ids: ["a"], shuffle, pick: (l) => l[0], rand: Math.random, elapsed: () => 0, stage() {}, update() {},
+    ids: ["a"], shuffle, pick: (l) => l[0], rand: Math.random, elapsed: () => 0, stage() {}, update() {}, updateSoon() {},
     draw: (name, list) => { if (!decks[name]?.length) decks[name] = shuffle(list); return decks[name].pop(); },
   };
   const d = games.salad.start(ctx);

@@ -192,7 +192,7 @@ module.exports = (byPlace, sprint) => {
     layout: "words",
   });
 
-  const THINGS = ["🍕", "🚀", "🎸", "🌵", "👻", "🎈", "🐸", "🍩", "⚽", "🎩", "🦄", "🍉", "🚗", "💎", "🧦", "🍔", "🦖", "🎁", "🪩", "🥑", "🐙", "☂️", "🔑", "🍿"];
+  const THINGS = ["🍕", "🚀", "🎸", "🌵", "👻", "🎈", "🐸", "🍩", "⚽", "🎩", "🦄", "🍉", "🚗", "💎", "🧦", "🍔", "🦖", "🎁", "🥑", "🐙", "☂️", "🔑", "🍿"];
   const LAPS = 4;
   const missing = {
     name: "Who Took It?", color: "#f3b6e0", isNew: 3, kind: "missing", revealMs: 6000,
@@ -213,6 +213,7 @@ module.exports = (byPlace, sprint) => {
       d.close = () => {
         if (d.stage !== "find") return;
         d.stage = "answer";
+        ctx.untimed();
         ctx.update();
         ctx.after(1800, () => (d.lap >= LAPS ? ctx.end() : go()));
       };

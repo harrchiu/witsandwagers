@@ -1,4 +1,4 @@
-const socket = io({ auth: { tv: true } });
+const socket = io({ ...QUICK, auth: { tv: true } });
 const stage = $("stage");
 let join = null;
 let before = null;
@@ -17,11 +17,15 @@ const lanes = (v, cls) => `<div class="lanes ${cls}" style="--n:${Object.keys(v.
 const crowd = (out, extra = () => "") => `<div class="tags">${state.playing.map((id) => `<span class="${out.includes(id) ? "gone" : ""}">${tag(id, extra(id))}</span>`).join("")}</div>`;
 const CARD = (n) => ({ 11: "J", 12: "Q", 13: "K", 14: "A" })[n] || n;
 
+const PAINTS = ["#e0301e", "#1f5fe0", "#12924b", "#f08c00", "#8a2be2", "#d6248a", "#0a9fb5", "#7a4a1e", "#5b6b00", "#16131f"];
+const colorOf = (id) => PAINTS[state.playing.indexOf(id) % PAINTS.length];
+
 const play = {
+  arena: () => `<canvas id="arena" width="1600" height="900"></canvas>`,
   missing: (v) => `<h1>${{ look: "Remember these", dark: "Lights out…", find: "What's gone?", answer: `It was the ${v.gone}` }[v.stage]}</h1>${v.stage === "answer" ? scoreList(v.scores) : `<div class="things">${v.items.map((x) => `<span>${x}</span>`).join("") || "&nbsp;"}</div><p class="say">${v.lap} of ${v.laps}</p>`}`,
   climb: (v) => lanes(v, "wall"),
   lights: (v) => `<h1 class="huge light ${v.green ? "green" : "red"}">${v.green ? "RUN!" : "STOP!"}</h1>${lanes(v, "track")}`,
-  dodge: (v) => `<h1 class="huge">${state.playing.length - v.out.length} left</h1>${crowd(v.out)}`,
+  dodge: () => `<canvas id="road" width="1600" height="900"></canvas>`,
   snatch: (v) => `<h1>${v.last ? `${name(v.last.by)} got ${v.last.icon}` : "Fingers ready"}</h1>${scoreList(v.scores)}`,
   cards: (v) => `<div class="playing-card">${CARD(v.card)}</div><h1>${v.stage === "call" ? "Higher or lower?" : `${state.playing.length - v.out.length} still in`}</h1>${crowd(v.out)}`,
   rps: (v) => (v.throws ? `<div class="cards">${state.playing.map((id) => `<div class="card">${face(id)}<b>${name(id)}</b><strong>${v.throws[id] || "💤"}</strong></div>`).join("")}</div>${scoreList(v.scores)}` : `<p class="say">Throw ${v.lap} of 3</p><h1 class="huge">🪨 📄 ✂️</h1>`),
@@ -193,6 +197,8 @@ const finished = (v) => (Array.isArray(v?.done) ? v.done : []);
 
 function draw() {
   paint();
+  if (state.phase === "play" && state.game.kind === "arena" && state.view && floor?.round !== `${state.round} ${state.game.id}`) newFloor();
+  if (state.phase !== "play") { floor = null; runners = {}; }
   setHTML(stage, render());
 
   const inMatch = !["lobby", "midnight"].includes(state.phase);
@@ -235,6 +241,175 @@ function moveBombs() {
   });
 }
 
+// ---------- Joystick games ----------
+
+let arenaNow = null; // the latest positions from the server
+let drawn = {}; // where each player is on screen, easing towards the latest
+let floor = null; // paint and trails, which stay put
+socket.on("arena", (data) => {
+  if (data.mode === "dodge") {
+    if (state?.view?.lanes) state.view.lanes[data.id] = data.lane;
+    return;
+  }
+  arenaNow = data;
+  if (!floor || !state || floor.round !== `${state.round} ${state.game?.id}`) return;
+  for (const [cell, who] of data.fresh || []) paintCell(cell, who);
+  if (data.mode === "bikes") {
+    for (const [id, x, y, out] of data.p) {
+      const was = floor.at[id];
+      if (was && !out) {
+        floor.pen.strokeStyle = colorOf(id);
+        floor.pen.beginPath();
+        floor.pen.moveTo(was[0] * 10, was[1] * 10);
+        floor.pen.lineTo(x * 10, y * 10);
+        floor.pen.stroke();
+      }
+      floor.at[id] = [x, y];
+    }
+  }
+});
+function paintCell(cell, who) {
+  if (who < 0) return;
+  floor.pen.fillStyle = PAINTS[who % PAINTS.length];
+  floor.pen.globalAlpha = 0.75;
+  floor.pen.clearRect((cell % 32) * 50, Math.floor(cell / 32) * 50, 50, 50);
+  floor.pen.fillRect((cell % 32) * 50, Math.floor(cell / 32) * 50, 50, 50);
+}
+function newFloor() {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 });
+  floor = { round: `${state.round} ${state.game.id}`, canvas, pen: canvas.getContext("2d"), at: {} };
+  Object.assign(floor.pen, { lineWidth: 12, lineCap: "round" });
+  drawn = {};
+  arenaNow = null;
+  (state.view.paint || []).forEach((who, cell) => paintCell(cell, who));
+}
+// Look Out!: a three-lane road coming towards the viewer. Everyone dodges the same things.
+const FAR = 2400; // how long before impact something appears
+let runners = {};
+function drawRoad() {
+  const canvas = $("road");
+  if (!canvas || !state.view?.lanes) return;
+  const ink = canvas.getContext("2d");
+  const t = elapsed();
+  // near = 0 at the horizon, 1 where the players are
+  const spot = (lane, near) => ({ x: 800 + (lane - 1) * (60 + 400 * near), y: 130 + 590 * near, size: 0.18 + 0.82 * near });
+  ink.clearRect(0, 0, 1600, 900);
+  ink.fillStyle = "#3b3850";
+  ink.beginPath();
+  ink.moveTo(705, 130); ink.lineTo(895, 130); ink.lineTo(1640, 900); ink.lineTo(-40, 900);
+  ink.fill();
+  ink.strokeStyle = "#fff6e0";
+  for (const side of [-0.5, 0.5]) { // dashes rush past
+    for (let k = 0; k < 9; k++) {
+      const from = (((k + t / 420) % 9) / 9) ** 2 * 1.3;
+      const a = spot(1 + side, from);
+      const b = spot(1 + side, from * 1.12 + 0.01);
+      ink.lineWidth = 3 + 12 * from;
+      ink.beginPath(); ink.moveTo(a.x, a.y); ink.lineTo(b.x, b.y); ink.stroke();
+    }
+  }
+  ink.textAlign = "center";
+  ink.textBaseline = "middle";
+  const coming = state.view.drops.filter((d) => d.at - t < FAR && t - d.at < 260).sort((a, b) => b.at - a.at);
+  const drawDrops = (items) => {
+    for (const drop of items) {
+      const near = Math.max(0, 1 - (drop.at - t) / FAR) ** 2;
+      for (const lane of drop.lanes) {
+        const at = spot(lane, near);
+        ink.fillStyle = "#000";
+        ink.font = `${Math.round(210 * at.size)}px sans-serif`;
+        ink.fillText(drop.icon, at.x, at.y - 40 * at.size);
+      }
+    }
+  };
+  drawDrops(coming.filter((d) => d.at > t));
+  for (const id of state.playing) {
+    const lane = state.view.lanes[id];
+    const out = state.view.out.includes(id);
+    const together = state.playing.filter((p) => state.view.lanes[p] === lane && !state.view.out.includes(p));
+    const gap = Math.min(125, 400 / Math.max(1, together.length));
+    const x = spot(lane, 1).x + (out ? 0 : (together.indexOf(id) - (together.length - 1) / 2) * gap);
+    const r = (runners[id] ??= { x, gone: 0 });
+    r.x += (x - r.x) * 0.35;
+    r.gone = out ? Math.min(1, r.gone + 0.025) : 0;
+    if (r.gone === 1) continue;
+    ink.save();
+    ink.translate(r.x, 740 - Math.abs(Math.sin(t / 110)) * 16 - r.gone * 700);
+    ink.rotate(r.gone * 14);
+    ink.globalAlpha = 1 - r.gone;
+    ink.beginPath(); ink.arc(0, 0, 54, 0, 7);
+    ink.fillStyle = "#fff"; ink.fill();
+    ink.lineWidth = 8; ink.strokeStyle = colorOf(id); ink.stroke();
+    ink.fillStyle = "#000"; ink.font = "68px sans-serif"; ink.fillText(person(id).face, 0, 5);
+    ink.font = "700 30px Instrument, sans-serif";
+    const wide = ink.measureText(person(id).name).width + 24;
+    ink.fillStyle = "#16131f"; ink.beginPath(); ink.roundRect(-wide / 2, 62, wide, 38, 19); ink.fill();
+    ink.fillStyle = "#fff6e0"; ink.fillText(person(id).name, 0, 82);
+    ink.restore();
+  }
+  drawDrops(coming.filter((d) => d.at <= t));
+  ink.fillStyle = "#16131f";
+  ink.font = "70px Bowlby, sans-serif";
+  ink.fillText(`${state.playing.length - state.view.out.length} left`, 800, 62);
+}
+
+function drawArena() {
+  const canvas = $("arena");
+  if (!canvas || !arenaNow) return;
+  const ink = canvas.getContext("2d");
+  ink.clearRect(0, 0, 1600, 900);
+  if (arenaNow.mode === "sumo") {
+    ink.fillStyle = "#fff6e0";
+    ink.strokeStyle = "#16131f";
+    ink.lineWidth = 14;
+    ink.beginPath();
+    ink.arc(800, 450, arenaNow.ring * 10, 0, 7);
+    ink.fill();
+    ink.stroke();
+  }
+  ink.drawImage(floor.canvas, 0, 0);
+  ink.textAlign = "center";
+  ink.textBaseline = "middle";
+  if (arenaNow.mode === "crown" && !arenaNow.holder) { ink.font = "80px sans-serif"; ink.fillStyle = "#000"; ink.fillText("👑", 800, 450); }
+  for (const [id, x, y, out] of arenaNow.p) {
+    const at = (drawn[id] ??= { x, y, gone: 0 });
+    at.x += (x - at.x) * 0.45;
+    at.y += (y - at.y) * 0.45;
+    at.gone = out ? Math.min(1, at.gone + 0.05) : 0;
+    if (at.gone === 1) continue;
+    const zombie = arenaNow.zombies?.includes(id);
+    ink.save();
+    ink.translate(at.x * 10, at.y * 10);
+    ink.scale(1 - at.gone, 1 - at.gone);
+    ink.rotate(at.gone * 6);
+    const size = arenaNow.mode === "bikes" ? 34 : 50;
+    ink.beginPath();
+    ink.arc(0, 0, size, 0, 7);
+    ink.fillStyle = zombie ? "#3f7a1f" : "#fff";
+    ink.fill();
+    ink.lineWidth = 8;
+    ink.strokeStyle = zombie ? "#16131f" : colorOf(id);
+    ink.stroke();
+    ink.fillStyle = "#000";
+    ink.font = `${size * 1.25}px sans-serif`;
+    ink.fillText(zombie ? "🧟" : person(id).face, 0, size * 0.08);
+    if (arenaNow.holder === id) { ink.font = "62px sans-serif"; ink.fillText("👑", 0, -66); }
+    const label = `${person(id).name}${arenaNow.score ? ` ${arenaNow.score[id]}` : ""}`;
+    ink.font = "700 30px Instrument, sans-serif";
+    const wide = ink.measureText(label).width + 24;
+    ink.fillStyle = "#16131f";
+    // Keep name tags on the screen.
+    const tagX = Math.max(wide / 2 + 6, Math.min(1594 - wide / 2, at.x * 10)) - at.x * 10;
+    const tagY = at.y * 10 > 790 ? -size - 48 : size + 8;
+    ink.beginPath();
+    ink.roundRect(tagX - wide / 2, tagY, wide, 38, 19);
+    ink.fill();
+    ink.fillStyle = "#fff6e0";
+    ink.fillText(label, tagX, tagY + 20);
+    ink.restore();
+  }
+}
+
 // ---------- Sound and effects when things change ----------
 
 function react() {
@@ -263,8 +438,9 @@ function react() {
   if (state.game.id === "chairs" && v.stage === "sit" && old.stage !== "sit") sounds.go();
   if (state.game.id === "copycat" && v.now && v.shown !== old.shown) tone(260 + v.shown * 70, { length: 0.3, type: "triangle", volume: 0.2 });
   if (state.game.id === "lights" && v.green !== old.green) (v.green ? sounds.go : sounds.trap)();
-  if (state.game.id === "snatch" && v.item && v.item.n !== old.item?.n) sounds.blip();
+  if (state.game.id === "snatch" && v.last?.n !== old.last?.n) (v.last.icon === "💣" ? sounds.boom : sounds.blip)();
   if (state.game.id === "dodge" && v.out.length > old.out.length) noise({ length: 0.4, volume: 0.7, cutoff: 500 });
+  if (state.game.kind === "arena" && v.out.length > old.out.length) { noise({ length: 0.5, volume: 0.8, cutoff: 700 }); tone(500, { length: 0.5, to: 60, type: "sawtooth" }); }
   if (state.game.id === "missing" && v.stage !== old.stage) (v.stage === "dark" ? sounds.trap : sounds.blip)();
   if (["cards", "rps"].includes(state.game.id) && v.stage !== old.stage) sounds.reveal();
   if (state.game.id === "house" && v.beat !== old.beat) sounds.blip();
@@ -290,6 +466,8 @@ function frame(now) {
   if (!state) return;
   const live = (key) => stage.querySelector(`[data-live="${key}"]`);
   const id = state.phase === "play" ? state.game.id : null;
+  if (id === "dodge") drawRoad();
+  if (state.game?.kind === "arena" && id && state.view && floor) drawArena();
   if (id === "pop" && state.view) {
     const t = Math.max(0, elapsed());
     live("pop").textContent = Math.round(10 * Math.exp((state.view.rate * t) / 1000));
@@ -326,7 +504,7 @@ setInterval(() => {
 
 // ---------- Connection and controls ----------
 
-socket.on("state", (next) => { state = next; syncClocks(); draw(); react(); });
+socket.on("state", (next) => { if (!checkBuild(next)) return; state = next; syncClocks(); draw(); react(); });
 socket.on("join-options", (options) => { join = options; if (state) draw(); });
 socket.on("connect", () => { $("offline").hidden = true; });
 socket.on("disconnect", () => { $("offline").hidden = false; });

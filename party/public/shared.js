@@ -4,6 +4,15 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 
 let state = null;
 
+// The server was updated while this page was open: get the new version.
+let build = null;
+function checkBuild(next) {
+  build ??= next.build;
+  if (build !== next.build) location.reload();
+  return build === next.build;
+}
+const QUICK = { transports: ["websocket", "polling"], tryAllTransports: true }; // skips the slower starting connection
+
 // Only redraws when something changed, so taps and animations aren't cut off.
 function setHTML(el, html) {
   if (el.lastHTML === html) return false;

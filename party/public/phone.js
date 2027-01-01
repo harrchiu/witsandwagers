@@ -7,7 +7,7 @@ if (!key) {
   key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
   store.set("omr-key", key);
 }
-const socket = io({ auth: { key }, reconnectionDelay: 300, reconnectionDelayMax: 1500 });
+const socket = io({ ...QUICK, auth: { key }, reconnectionDelay: 300, reconnectionDelayMax: 1500 });
 const stage = $("stage");
 const buzz = (pattern) => navigator.vibrate?.(pattern);
 const me = () => state.players.find((p) => p.id === state.you);
@@ -51,6 +51,8 @@ const HOLDS = [["●", "#d2231a"], ["▲", "#1f4fd8"], ["■", "#137a3a"], ["◆
 const FALL_MS = 1500;
 
 const play = {
+  arena: (v) => (v.out.includes(state.you) ? `<h1>You're out!</h1>${note("Boo whoever did it.")}`
+    : `<div class="pad ${v.role || ""}" style="--mine:${PAINTS[state.playing.indexOf(state.you) % PAINTS.length]}"><div class="knob">${v.role === "zombie" ? "🧟" : me().face}</div><p>${v.role === "zombie" ? "BRAINS! Catch them." : v.role === "human" ? "Run!" : "Drag to move"}</p></div>${v.mode === "bikes" ? "" : `<button class="slab dash" data-now='"dash"'>Dash!</button>`}`),
   missing: (v) => (v.stage === "answer" ? `<h1 class="huge">${v.gone}</h1>${note(v.mine === v.gone ? "You got it!" : "That's the one that went.")}`
     : v.mine ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}`
     : v.stage === "find" ? `<h1>What's gone?</h1><div class="answers two-by-two thing-picks">${v.options.map((x) => now(x, x)).join("")}</div>` : `<h1>Watch the TV</h1>`),
@@ -59,8 +61,11 @@ const play = {
     <div class="pump"><i data-live="pump"></i></div>${note("Arms fill up as you climb. Slow down to shake out.")}`,
   lights: () => `<h1>Watch the TV</h1><button class="slab pull" data-now="1">Run!</button>`,
   dodge: (v) => (v.out.includes(state.you) ? `<h1 class="huge">🥞</h1>${note("Flattened.")}`
-    : `<div class="dodge"><div class="falling" data-live="dodge"></div>${[0, 1, 2].map((l) => now(l, v.lane === l ? me().face : "")).join("")}</div>`),
-  snatch: (v) => `<h1>${v.scores[state.you]}</h1>${sixteen((i) => now(v.item?.n ?? 0, v.item?.cell === i ? v.item.icon : "", "", v.item?.cell !== i))}`,
+    : `<div class="dodge"><div class="falling" data-live="dodge"></div>${[0, 1, 2].map((l) => `<button data-lane="${l}">${v.lane === l ? me().face : ""}</button>`).join("")}</div>`),
+  snatch: (v) => `<h1>${v.scores[state.you]}</h1><div class="loot">${sixteen((i) => {
+    const item = v.items.find((x) => x.cell === i);
+    return now(item?.n ?? 0, item?.icon ?? "", item ? "" : "empty", !item);
+  })}</div>${note("💎 10 · 💰 25 · 👑 50 · 💣 −20")}`,
   cards: (v) => (v.out.includes(state.you) ? `<h1>You're out.</h1>${note("Boo the others.")}` : v.stage === "flip" ? `<h1>Still in!</h1>`
     : v.mine ? `<h1>${v.mine === "higher" ? "⬆️ Higher" : "⬇️ Lower"}</h1>${note("Fingers crossed.")}`
     : `<h1>The card is ${({ 11: "a Jack", 12: "a Queen", 13: "a King", 14: "an Ace (high)" })[v.card] || v.card}</h1><div class="two">${now("higher", "⬆️<b>Higher</b>")}${now("lower", "⬇️<b>Lower</b>")}</div>`),
@@ -121,6 +126,7 @@ const play = {
     : `<h1>Who's the faker?</h1>${people(v.choices, v.mine)}${note(v.yours === v.question ? "You had the real question." : `It's you. You were asked “${esc(v.yours)}” Act normal.`)}`),
 };
 
+const PAINTS = ["#e0301e", "#1f5fe0", "#12924b", "#f08c00", "#8a2be2", "#d6248a", "#0a9fb5", "#7a4a1e", "#5b6b00", "#16131f"];
 const isIn = () => state.playing?.includes(state.you);
 
 function render() {
@@ -187,6 +193,8 @@ function react() {
   if (state.phase !== "play") goSeenAt = null;
   else if (state.game.id === "draw" && state.view?.go) goSeenAt ??= performance.now();
   if (!was) return;
+  if (state.phase !== "play") stick = null;
+  if (state.phase === "play" && was.phase === "play" && (state.view?.role !== was.view?.role || state.view?.out?.includes?.(state.you) && !was.view?.out?.includes?.(state.you))) buzz(400);
   if (state.phase === "play" && was.phase !== "play") { unsentTaps = 0; buzz(60); }
   const holding = (s) => s.phase === "play" && s.game.id === "bomb" && s.view?.holders.includes(s.you);
   if (state.phase === "play" && was.phase === "play" && state.view?.wrong > was.view?.wrong) {
@@ -221,6 +229,15 @@ stage.addEventListener("pointerdown", (e) => {
   if (pass) return send(pass.dataset.pass);
   const square = e.target.closest("[data-square]");
   if (square) { buzz(15); return send(Number(square.dataset.square)); }
+  const laneButton = e.target.closest("[data-lane]");
+  if (laneButton) {
+    const lane = Number(laneButton.dataset.lane);
+    if (state.view.lane === lane) return;
+    buzz(15);
+    send({ lane, at: elapsed() });
+    state.view.lane = lane; // no waiting for the laptop to answer
+    return draw();
+  }
   const keyButton = e.target.closest("[data-key]");
   if (keyButton) { buzz(10); return press(keyButton.dataset.key); }
   const quick = e.target.closest("[data-now]");
@@ -235,6 +252,44 @@ stage.addEventListener("pointerdown", (e) => {
   void button.offsetWidth; // restarts the animation
   button.classList.add("hit");
 });
+// The joystick starts wherever the thumb lands.
+let stick = null;
+let lastSent = 0;
+function steer(x, y, always) {
+  if (!always && performance.now() - lastSent < 45) return;
+  lastSent = performance.now();
+  send({ x, y });
+}
+stage.addEventListener("pointerdown", (e) => {
+  const pad = e.target.closest(".pad");
+  if (pad) stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+addEventListener("pointermove", (e) => {
+  if (stick?.id !== e.pointerId) return;
+  let x = (e.clientX - stick.x) / 55;
+  let y = (e.clientY - stick.y) / 55;
+  const size = Math.hypot(x, y);
+  if (size > 1) { // the centre follows, so changing direction stays quick
+    x /= size;
+    y /= size;
+    stick.x = e.clientX - x * 55;
+    stick.y = e.clientY - y * 55;
+  }
+  const knob = stage.querySelector(".knob");
+  if (knob) knob.style.transform = `translate(${x * 60}px, ${y * 60}px)`;
+  stick.now = [x, y];
+  steer(x, y);
+});
+setInterval(() => { if (stick?.now && state?.phase === "play") steer(...stick.now, true); }, 150); // in case the last move was skipped
+function letGo(e) {
+  if (stick?.id !== e.pointerId) return;
+  stick = null;
+  const knob = stage.querySelector(".knob");
+  if (knob) knob.style.transform = "";
+  if (state.phase === "play" && state.game.kind === "arena" && state.game.id !== "bikes") steer(0, 0, true);
+}
+addEventListener("pointerup", letGo);
+addEventListener("pointercancel", letGo);
 stage.addEventListener("click", (e) => {
   const button = e.target.closest("[data-do]");
   if (!button || button.disabled) return;
@@ -288,7 +343,7 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
-socket.on("state", (next) => { state = next; state.at = performance.now(); syncClocks(); draw(); react(); });
+socket.on("state", (next) => { if (!checkBuild(next)) return; state = next; state.at = performance.now(); syncClocks(); draw(); react(); });
 socket.on("connect", () => { $("offline").hidden = true; });
 socket.on("disconnect", () => { $("offline").hidden = false; });
 // A phone coming back from sleep reconnects right away instead of waiting its turn.

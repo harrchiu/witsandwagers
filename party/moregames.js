@@ -33,7 +33,7 @@ module.exports = (byPlace) => {
         }
         d.at[id]++;
         d.q[id] = make(ctx, id);
-        ctx.update();
+        ctx.updateSoon(id);
       },
       finish(d, ctx) {
         const scores = Object.fromEntries(ctx.ids.map((id) => [id, d.right[id] * 2 - d.wrong[id]]));
