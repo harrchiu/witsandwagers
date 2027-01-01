@@ -407,6 +407,9 @@ const games = {
 
 Object.assign(games, require("./moregames")(byPlace));
 
+// Thinking games come up later, and never more than one at a time.
+for (const id of ["sums", "lowhigh", "house", "salad", "copycat", "capitals"]) games[id].brainy = true;
+
 const meta = (id) => ({ id, name: games[id].name, rule: games[id].rule, color: games[id].color, kind: games[id].kind });
 
 module.exports = { legalMoves, games, meta, byPlace, popValue };

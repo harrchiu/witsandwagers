@@ -254,3 +254,29 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .walkers.out { animation-name: walkout; }
 @keyframes walkin { from { transform: translateX(25vw); opacity: 0; } }
 @keyframes walkout { from { transform: translateX(-12vw); opacity: 0; } }
+
+/* ---------- Arcade ---------- */
+.lanes { position: relative; }
+.racer { position: absolute; display: grid; justify-items: center; font-size: 1.3em; transition: bottom .2s, left .2s; }
+.racer .face { font-size: 2.2em; }
+.wall { width: 84vw; height: 76vh; border-radius: 24px; background: radial-gradient(circle at 20% 30%, #d2231a 0 1.1vh, transparent 1.2vh) 0 0/17vh 13vh, radial-gradient(circle at 70% 60%, #1f4fd8 0 1.3vh, transparent 1.4vh) 0 0/21vh 17vh, radial-gradient(circle at 40% 80%, #137a3a 0 1vh, transparent 1.1vh) 0 0/15vh 19vh, #e9dccb; }
+.wall::before { content: "🏁"; position: absolute; top: -2vh; left: 50%; font-size: 6vh; }
+.wall .racer { left: calc((var(--i) + .5) / var(--n) * 100%); bottom: calc(var(--at, 0) * 84%); transform: translateX(-50%); }
+.wall .racer b { background: var(--paper); border-radius: 99px; padding: 0 .6em; }
+.track { width: 84vw; height: calc(var(--n) * 7vh); max-height: 44vh; border-right: 1vh dashed var(--ink); }
+.track .racer { grid-auto-flow: column; align-items: center; gap: .4em; font-size: 1.1em; top: calc(var(--i) / var(--n) * 100%); left: calc(var(--at, 0) * 88%); }
+.light { padding: .05em .5em; border-radius: 24px; color: #fff; }
+.light.green { background: #137a3a; } .light.red { background: var(--red); }
+.playing-card { font: 400 26vh/1.25 Bowlby, sans-serif; min-width: 1.1em; background: #fff; border: 5px solid var(--ink); border-radius: 24px; padding: 0 .15em; }
+.your-hold { font: 400 24px Bowlby, sans-serif; }
+.your-hold span { background: #fff; border-radius: 10px; padding: 0 .4em; }
+.climb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.climb span, .climb button { font-size: 34px; line-height: 1; height: 9vh; display: grid; place-content: center; border-radius: 40% 60% 50% 45%; background: #ffffff80; padding: 0; touch-action: none; }
+.climb span { opacity: .55; }
+.climb .next { background: #fff; height: 13vh; font-size: 46px; }
+.pump { height: 20px; border: 3px solid var(--ink); border-radius: 99px; overflow: hidden; background: var(--paper); flex: none; }
+.pump i { display: block; height: 100%; width: 0; }
+.dodge { position: relative; flex: 1; margin: 0 !important; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dodge button { font-size: 54px; display: grid; align-content: end; justify-content: center; background: #ffffff59; touch-action: none; }
+.falling { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.falling span { position: absolute; width: 33.33%; text-align: center; font-size: 54px; line-height: 1; }

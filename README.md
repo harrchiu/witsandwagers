@@ -70,7 +70,7 @@ If someone switches phones, they join with the same name and the host taps "Let 
 
 # One More Round
 
-A second game in this repo: 24 quick phone games, back to back. It uses the same install.
+A second game in this repo: 32 quick phone games, back to back. It uses the same install.
 
 1. Run `npm run party`.
 2. Open http://localhost:4000/tv on the TV, click "Turn on sound", then "Full screen".
@@ -79,7 +79,7 @@ A second game in this repo: 24 quick phone games, back to back. It uses the same
 It plays 7 rounds of about 30 seconds, then starts the next match by itself. Last place picks each game,
 later rounds are worth double and triple, and the champion makes a law for the next match.
 Games nobody has seen tonight come up first. To choose the openers, use `ORDER=brawl,chairs npm run party`
-(names are in `party/games.js`, `party/moregames.js` and `party/brain.js`).
+(names are in `party/games.js`, `party/moregames.js`, `party/brain.js` and `party/arcade.js`).
 Latecomers can join at any time. Two people can play, but The Faker and Most Likely To need three.
 
 At midnight on New Year's Eve, by the laptop's clock, the game stops between rounds and runs the countdown.
@@ -88,4 +88,5 @@ Try it with `MIDNIGHT_IN=60 npm run party`.
 - Move the mouse on the TV page for Pause, Skip game and End match. Click a name to remove someone.
 - Add in-jokes about your friends in `party/content.js`, then restart.
 - Settings (environment variables): `ROUNDS`, `PORT`, `HOST_IP`.
-- Scores and crowns live in memory, so stopping the server clears them.
+- Players, crowns and which games came up are kept for 12 hours in `party/.tonight.json`, so you can restart mid-party.
+  Delete it to start fresh. Scores in the current match are lost.

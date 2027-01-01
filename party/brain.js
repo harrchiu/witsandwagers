@@ -3,7 +3,7 @@
 const { makeDotsRound } = require("../shapes");
 
 const int = (ctx, low, high) => low + Math.floor(ctx.rand() * (high - low + 1));
-const SUMS = 20;
+const SUMS = 10;
 const WORDS = ["MIDNIGHT", "BALLOON", "COUNTDOWN", "FIREWORK", "JANUARY", "DECEMBER", "CONFETTI", "DANCING", "KARAOKE", "HANGOVER", "BLANKET", "PENGUIN", "DIAMOND", "VOLCANO", "CHICKEN", "MONSTER", "PYRAMID", "TORNADO", "UNICORN", "VAMPIRE", "WIZARD", "ZOMBIE", "PANCAKE", "BURRITO", "AVOCADO", "ELEPHANT", "DINOSAUR", "SANDWICH", "UMBRELLA", "BACKPACK", "KEYBOARD", "HOSPITAL", "MUSTACHE", "SKELETON", "TREASURE", "DETECTIVE", "CROCODILE", "CHOCOLATE", "ASTRONAUT", "BUTTERFLY", "PINEAPPLE", "SPAGHETTI"];
 
 module.exports = (byPlace, sprint) => {
@@ -79,12 +79,12 @@ module.exports = (byPlace, sprint) => {
     return { text: `${a} × ${b}`, answer: a * b };
   }
   const sums = {
-    name: "20 Sums", color: "#a5b8ff", isNew: true, kind: "sums", revealMs: 7000,
-    rule: "Solve 20 sums. First one done wins, and everyone else has 10 seconds left.",
+    name: "10 Sums", color: "#a5b8ff", isNew: true, kind: "sums", revealMs: 7000,
+    rule: "10 quick sums. First one done wins, and everyone else has 5 seconds left.",
     start(ctx) {
       const d = { list: Array.from({ length: SUMS }, () => sum(ctx)), at: {}, wrong: {}, time: {} };
       for (const id of ctx.ids) { d.at[id] = 0; d.wrong[id] = 0; }
-      ctx.stage(75, () => ctx.end());
+      ctx.stage(35, () => ctx.end());
       return d;
     },
     view(d, id) {
@@ -97,13 +97,13 @@ module.exports = (byPlace, sprint) => {
       else if (++d.at[id] === SUMS) {
         d.time[id] = ctx.elapsed();
         if (ctx.everyone((p) => p in d.time)) return ctx.end();
-        if (Object.keys(d.time).length === 1) ctx.stage(10, () => ctx.end());
+        if (Object.keys(d.time).length === 1) ctx.stage(5, () => ctx.end());
       }
       ctx.update();
     },
     finish(d, ctx) {
       const entries = ctx.ids.filter((id) => d.at[id]).map((id) => [id, (d.time[id] ?? 1e6) - d.at[id] * 1e7]);
-      return { points: byPlace(entries), reveal: { title: "has the youngest brain.", lines: Object.fromEntries(ctx.ids.map((id) => [id, id in d.time ? `all 20 in ${(d.time[id] / 1000).toFixed(1)} s` : `${d.at[id]} of 20`])) } };
+      return { points: byPlace(entries), reveal: { title: "has the youngest brain.", lines: Object.fromEntries(ctx.ids.map((id) => [id, id in d.time ? `all ${SUMS} in ${(d.time[id] / 1000).toFixed(1)} s` : `${d.at[id]} of ${SUMS}`])) } };
     },
   };
 
@@ -113,15 +113,15 @@ module.exports = (byPlace, sprint) => {
     start(ctx) {
       const d = { boards: {}, level: {}, cleared: {}, wrong: {} };
       d.deal = (id) => {
-        const count = Math.min(7, 3 + Math.floor(d.level[id] / 2));
+        const count = Math.min(5, 3 + Math.floor(d.level[id] / 3));
         const cells = ctx.shuffle(Array.from({ length: 16 }, (_, i) => i)).slice(0, count);
         const values = ctx.shuffle(Array.from({ length: 20 }, (_, i) => i + 1)).slice(0, count);
         const board = { cells: cells.map((cell, i) => ({ cell, value: values[i] })), tapped: [], hidden: false, key: (d.boards[id]?.key || 0) + 1 };
         d.boards[id] = board;
-        ctx.after(900 + count * 200, () => { board.hidden = true; if (d.boards[id] === board) ctx.update(); });
+        ctx.after(900 + count * 350, () => { board.hidden = true; if (d.boards[id] === board) ctx.update(); });
       };
       for (const id of ctx.ids) { d.level[id] = 0; d.cleared[id] = 0; d.wrong[id] = 0; d.deal(id); }
-      ctx.stage(28, () => ctx.end());
+      ctx.stage(20, () => ctx.end());
       return d;
     },
     view(d, id) {

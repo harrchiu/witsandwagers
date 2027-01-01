@@ -47,7 +47,21 @@ function press(k) {
   draw();
 }
 
+const HOLDS = [["●", "#d2231a"], ["▲", "#1f4fd8"], ["■", "#137a3a"], ["◆", "#8a2be2"]];
+const FALL_MS = 1500;
+
 const play = {
+  climb: (v) => `<div class="your-hold">Your holds: <span style="color:${HOLDS[v.mark][1]}">${HOLDS[v.mark][0]}</span></div><div class="climb">${[...v.rows].reverse().map((row, r) =>
+    row.map((h, i) => (r === v.rows.length - 1 ? now({ n: v.n, i }, HOLDS[h][0], "next", false).replace("<button", `<button style="color:${HOLDS[h][1]}"`) : `<span style="color:${HOLDS[h][1]}">${HOLDS[h][0]}</span>`)).join("")).join("")}</div>
+    <div class="pump"><i data-live="pump"></i></div>${note("Arms fill up as you climb. Slow down to shake out.")}`,
+  lights: () => `<h1>Watch the TV</h1><button class="slab pull" data-now="1">Run!</button>`,
+  dodge: (v) => (v.out.includes(state.you) ? `<h1 class="huge">🥞</h1>${note("Flattened.")}`
+    : `<div class="dodge"><div class="falling" data-live="dodge"></div>${[0, 1, 2].map((l) => now(l, v.lane === l ? me().face : "")).join("")}</div>`),
+  snatch: (v) => `<h1>${v.scores[state.you]}</h1>${sixteen((i) => now(v.item?.n ?? 0, v.item?.cell === i ? v.item.icon : "", "", v.item?.cell !== i))}`,
+  cards: (v) => (v.out.includes(state.you) ? `<h1>You're out.</h1>${note("Boo the others.")}` : v.stage === "flip" ? `<h1>Still in!</h1>`
+    : v.mine ? `<h1>${v.mine === "higher" ? "⬆️ Higher" : "⬇️ Lower"}</h1>${note("Fingers crossed.")}`
+    : `<h1>The card is ${({ 11: "a Jack", 12: "a Queen", 13: "a King", 14: "an Ace (high)" })[v.card] || v.card}</h1><div class="two">${now("higher", "⬆️<b>Higher</b>")}${now("lower", "⬇️<b>Lower</b>")}</div>`),
+  rps: (v) => (v.stage === "show" ? `<h1>You've beaten ${v.scores[state.you]}</h1>` : v.mine ? `<h1 class="huge">${v.mine}</h1>` : `<h1>Throw ${v.lap} of 3</h1><div class="answers">${["🪨", "📄", "✂️"].map((x) => now(x, x)).join("")}</div>`),
   sums: (v) => (v.keypad ? keypad(`${esc(v.text)}`, false) + note(`${v.n + 1} of ${v.total}`) : `<h1>Done!</h1>${note("Gloat freely.")}`),
   number: (v) => (v.mine !== null ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}` : v.keypad ? keypad(v.question, true) : `<h1>Watch the TV</h1>`),
   lowhigh: (v) => `<h1>${v.hidden ? "Lowest first!" : "Remember…"}</h1>${sixteen((i) => {
@@ -253,6 +267,16 @@ function frame() {
   const live = (k) => stage.querySelector(`[data-live="${k}"]`);
   if (state.phase === "play" && state.game.id === "pop" && state.view && live("pop"))
     live("pop").textContent = Math.round(10 * Math.exp((state.view.rate * Math.max(0, elapsed())) / 1000));
+  if (state.phase === "play" && state.game.id === "climb" && live("pump")) {
+    const level = Math.max(0, state.view.pump - (performance.now() - state.at) * 0.00032);
+    live("pump").style.width = `${Math.min(100, level * 100)}%`;
+    live("pump").style.background = level > 0.7 ? "var(--red)" : "var(--ink)";
+  }
+  if (state.phase === "play" && state.game.id === "dodge" && live("dodge")) {
+    const t = elapsed();
+    live("dodge").innerHTML = state.view.drops.filter((d) => d.at - t < FALL_MS && t - d.at < 150).map((d) => d.lanes.map((l) =>
+      `<span style="left:${l * 33.33}%;top:${(1 - (d.at - t) / FALL_MS) * 82}%">${d.icon}</span>`).join("")).join("");
+  }
   if (state.phase === "midnight" && live("midnight")) {
     const left = toMidnight();
     live("midnight").textContent = left > 10 ? clockText(left) : left > 0 ? left : "🎆";
@@ -261,7 +285,7 @@ function frame() {
 }
 requestAnimationFrame(frame);
 
-socket.on("state", (next) => { state = next; syncClocks(); draw(); react(); });
+socket.on("state", (next) => { state = next; state.at = performance.now(); syncClocks(); draw(); react(); });
 socket.on("connect", () => { $("offline").hidden = true; });
 socket.on("disconnect", () => { $("offline").hidden = false; });
 // A phone coming back from sleep reconnects right away instead of waiting its turn.

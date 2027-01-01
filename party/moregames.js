@@ -241,21 +241,22 @@ module.exports = (byPlace) => {
     },
   };
 
+  const RECALL = 4; // how many to remember
   const SYMBOLS = ["🍕", "🚀", "🎸", "🌵", "👻", "🎈"];
   const copycat = {
     name: "Total Recall", color: "#8fd3ff", isNew: true, revealMs: 7000,
     rule: "Watch the TV and remember the order. Then tap it back. One mistake and you're done.",
     start(ctx) {
-      const d = { order: range(7).map(() => ctx.pick(SYMBOLS)), shown: 0, now: null, stage: "watch", typed: {}, time: {} };
+      const d = { order: range(RECALL).map(() => ctx.pick(SYMBOLS)), shown: 0, now: null, stage: "watch", typed: {}, time: {} };
       for (const id of ctx.ids) d.typed[id] = 0;
       d.order.forEach((symbol, i) => {
         ctx.after(600 + i * 900, () => { d.now = symbol; d.shown = i + 1; ctx.update(); });
         ctx.after(600 + i * 900 + 700, () => { d.now = null; ctx.update(); });
       });
-      ctx.after(600 + 7 * 900, () => { d.stage = "repeat"; ctx.stage(14, () => ctx.end()); ctx.update(); });
+      ctx.after(600 + RECALL * 900, () => { d.stage = "repeat"; ctx.stage(9, () => ctx.end()); ctx.update(); });
       return d;
     },
-    view: (d, id) => ({ stage: d.stage, now: id ? null : d.now, shown: d.shown, length: 7, symbols: SYMBOLS, typed: d.typed[id] ?? 0, out: id in d.time, done: Object.keys(d.time) }),
+    view: (d, id) => ({ stage: d.stage, now: id ? null : d.now, shown: d.shown, length: RECALL, symbols: SYMBOLS, typed: d.typed[id] ?? 0, out: id in d.time, done: Object.keys(d.time) }),
     input(d, id, msg, ctx) {
       if (d.stage !== "repeat" || id in d.time || !SYMBOLS.includes(msg)) return;
       if (msg === d.order[d.typed[id]]) d.typed[id]++;
@@ -266,7 +267,7 @@ module.exports = (byPlace) => {
     },
     finish(d, ctx) {
       const entries = ctx.ids.filter((id) => d.typed[id]).map((id) => [id, (d.time[id] ?? 1e6) - d.typed[id] * 1e7]);
-      return { points: byPlace(entries), reveal: { title: "remembers everything.", note: d.order.join(" "), lines: Object.fromEntries(ctx.ids.map((id) => [id, `${d.typed[id]} of 7 in order`])) } };
+      return { points: byPlace(entries), reveal: { title: "remembers everything.", note: d.order.join(" "), lines: Object.fromEntries(ctx.ids.map((id) => [id, `${d.typed[id]} of ${RECALL} in order`])) } };
     },
   };
 
@@ -318,5 +319,5 @@ module.exports = (byPlace) => {
     },
   };
 
-  return { ...require("./brain")(byPlace, sprint), ink, find, opposite, whack, backstab, pot, mines, copycat, chairs };
+  return { ...require("./brain")(byPlace, sprint), ...require("./arcade")(byPlace, sprint), ink, find, opposite, whack, backstab, pot, mines, copycat, chairs };
 };

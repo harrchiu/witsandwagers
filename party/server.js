@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const express = require("express");
+const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
@@ -14,7 +15,7 @@ const SPEED = Number(process.env.SPEED) || 1; // above 1 shortens everything bet
 const MAX_PLAYERS = 20;
 const FACES = ["🦊", "🐸", "🐙", "🦄", "🐼", "🦖", "🐷", "🐵", "🦁", "🐧", "🦉", "🐝", "🦈", "🐢", "🦩", "🐻", "👽", "🤖", "👻", "🤡", "🍕", "🌵", "🍄", "🔥"];
 const SECONDS = { pick: 7, intro: 4.5, board: 3.5, final: 30, midnightAfter: 30 };
-const MIDNIGHT_HOLD_MS = 105000; // longer than any round, so midnight never lands in the middle of one
+const MIDNIGHT_HOLD_MS = 115000; // longer than any round, so midnight never lands in the middle of one
 
 const app = express();
 const server = http.createServer(app);
@@ -94,6 +95,22 @@ function toLobby() {
 // ORDER=chairs,whack plays those games first. The names are the ones used in the code.
 const order = (process.env.ORDER || "").split(",").filter((id) => Object.hasOwn(games, id));
 const timesPlayed = {};
+const FAVORITE = process.env.FAVORITE || "chairs";
+
+// Seats, crowns and games played survive a restart, for updating mid-party. Forgotten after 12 hours.
+const SAVE_FILE = process.env.SAVE_FILE || path.join(__dirname, ".tonight.json");
+function save() {
+  const seats = [...players].map(([key, { id, name, face, crowns, streak }]) => [key, { id, name, face, crowns, streak }]);
+  fs.writeFile(SAVE_FILE, JSON.stringify({ at: Date.now(), nextId, timesPlayed, seats }), () => {});
+}
+try {
+  const saved = JSON.parse(fs.readFileSync(SAVE_FILE, "utf8"));
+  if (Date.now() - saved.at < 12 * 3600 * 1000) {
+    nextId = saved.nextId;
+    Object.assign(timesPlayed, saved.timesPlayed);
+    for (const [key, p] of saved.seats) players.set(key, { ...p, score: 0, gain: 0, stats: {}, sockets: new Set() });
+  }
+} catch { /* nothing saved yet */ }
 
 function nextRound() {
   const here = online();
@@ -106,8 +123,12 @@ function nextRound() {
   const opener = order.findIndex((id) => allowed.includes(id));
   if (opener >= 0) return intro(order.splice(opener, 1)[0]);
   // Games seen least tonight come first, starting with the newest ones.
-  const seen = (id) => timesPlayed[id] ?? (games[id].isNew ? -1 : 0);
-  const options = shuffle(fresh).sort((a, b) => seen(a) - seen(b)).slice(0, 3);
+  const seen = (id) => (timesPlayed[id] ?? -Number(games[id].isNew || 0)) + (games[id].brainy ? 1.5 : 0);
+  const ranked = shuffle(fresh).sort((a, b) => seen(a) - seen(b));
+  const firstBrainy = ranked.find((id) => games[id].brainy);
+  let options = ranked.filter((id) => !games[id].brainy || id === firstBrainy).slice(0, 3);
+  // The crowd favorite is always on offer until it's been played this match.
+  if (fresh.includes(FAVORITE) && !options.includes(FAVORITE)) options = shuffle([FAVORITE, ...options.slice(0, 2)]);
   // Round 1 is a surprise. After that, last place chooses.
   if (s.round === 1 || options.length === 1) return intro(options[0]);
   const low = Math.min(...here.map((p) => p.score));
@@ -117,6 +138,7 @@ function nextRound() {
 
 function intro(id) {
   timesPlayed[id] = (timesPlayed[id] || 0) + 1;
+  save();
   s.game = id;
   s.played.push(id);
   setPhase("intro", SECONDS.intro, play);
@@ -185,6 +207,8 @@ function abandonRound() {
 }
 
 const AWARDS = {
+  fell: ["Gravity's Favorite", (n) => `fell off the wall ${times(n)}`],
+  caught: ["Zero Self Control", (n) => `moved on red ${times(n)}`],
   stabs: ["Et Tu", (n) => `stabbed ${n === 1 ? "a friend" : `${n} friends`} in the back`],
   whacked: ["Most Punchable Face", (n) => `got smacked ${times(n)}`],
   greedy: ["Hand in the Cookie Jar", (n) => `caught with the pot ${times(n)}`],
@@ -209,6 +233,7 @@ function endMatch() {
     p.streak = winners.includes(p) ? (p.streak || 0) + 1 : 0;
     if (winners.includes(p)) p.crowns++;
   }
+  save();
   const awards = [];
   for (const key of shuffle(Object.keys(AWARDS))) {
     const taken = awards.map((a) => a.id);
@@ -322,6 +347,7 @@ const tvActions = {
   },
   kick(id) {
     for (const [key, p] of players) if (p.id === id) players.delete(key);
+    save();
     broadcast();
   },
 };
@@ -367,6 +393,7 @@ io.on("connection", (socket) => {
     }
     me().sockets.add(socket.id);
     reply(null);
+    save();
     broadcast();
   });
 

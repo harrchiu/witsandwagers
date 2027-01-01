@@ -13,9 +13,19 @@ const BOTTLE = `<svg class="bottle" viewBox="0 0 120 300" aria-hidden="true">
 const scoreList = (scores, total) => `<ol class="live">${Object.keys(scores).sort((a, b) => scores[b] - scores[a]).map((id) => `<li>${tag(id)}<strong>${scores[id]}${total ? ` / ${total}` : ""}</strong></li>`).join("")}</ol>`;
 const dotScene = (scene) => `<svg class="scene" viewBox="0 0 900 500">${scene.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${p.size * 0.46}"/>`).join("")}</svg>`;
 
+const lanes = (v, cls) => `<div class="lanes ${cls}" style="--n:${Object.keys(v.scores).length}">${Object.keys(v.scores).map((id, i) => `<div class="racer" data-racer="${id}" style="--i:${i}">${face(id)}<b>${name(id)}</b></div>`).join("")}</div>`;
+const crowd = (out, extra = () => "") => `<div class="tags">${state.playing.map((id) => `<span class="${out.includes(id) ? "gone" : ""}">${tag(id, extra(id))}</span>`).join("")}</div>`;
+const CARD = (n) => ({ 11: "J", 12: "Q", 13: "K", 14: "A" })[n] || n;
+
 const play = {
+  climb: (v) => lanes(v, "wall"),
+  lights: (v) => `<h1 class="huge light ${v.green ? "green" : "red"}">${v.green ? "RUN!" : "STOP!"}</h1>${lanes(v, "track")}`,
+  dodge: (v) => `<h1 class="huge">${state.playing.length - v.out.length} left</h1>${crowd(v.out)}`,
+  snatch: (v) => `<h1>${v.last ? `${name(v.last.by)} got ${v.last.icon}` : "Fingers ready"}</h1>${scoreList(v.scores)}`,
+  cards: (v) => `<div class="playing-card">${CARD(v.card)}</div><h1>${v.stage === "call" ? "Higher or lower?" : `${state.playing.length - v.out.length} still in`}</h1>${crowd(v.out)}`,
+  rps: (v) => (v.throws ? `<div class="cards">${state.playing.map((id) => `<div class="card">${face(id)}<b>${name(id)}</b><strong>${v.throws[id] || "💤"}</strong></div>`).join("")}</div>${scoreList(v.scores)}` : `<p class="say">Throw ${v.lap} of 3</p><h1 class="huge">🪨 📄 ✂️</h1>`),
   sprint: (v) => `<h1>${state.game.id === "whack" ? "Smack them!" : "Go, go, go!"}</h1>${v.last ? `<p class="say">${name(v.last.by)} smacked ${name(v.last.victim)}</p>` : ""}${scoreList(v.scores)}`,
-  sums: (v) => `<h1>${v.done.length ? `${name(v.done[0])} is done! 10 seconds!` : "First to 20"}</h1>${scoreList(v.scores, v.total)}`,
+  sums: (v) => `<h1>${v.done.length ? `${name(v.done[0])} is done! 5 seconds!` : `First to ${v.total}`}</h1>${scoreList(v.scores, v.total)}`,
   lowhigh: (v) => `<h1>Lowest to highest</h1>${scoreList(v.scores)}`,
   number: (v) => (v.scene ? dotScene(v.scene)
     : v.now ? `<div class="house"><span>🏠</span><div class="walkers ${v.now > 0 ? "in" : "out"}" data-beat="${v.beat}">${"🚶".repeat(Math.abs(v.now))}</div></div><h1>${Math.abs(v.now)} ${v.now > 0 ? "in" : "out"}</h1>`
@@ -194,6 +204,9 @@ function draw() {
   document.querySelector('[data-tv="pause"]').textContent = state.pauseBy ? "Resume" : "Pause";
 
   if (state.phase === "play" && state.view && state.game.id === "brawl") moveBrawl();
+  if (state.phase === "play" && state.view?.top && state.view.scores) {
+    for (const el of stage.querySelectorAll(".racer")) el.style.setProperty("--at", state.view.scores[el.dataset.racer] / state.view.top);
+  }
   if (state.phase === "play" && state.view && state.game.id === "bomb") moveBombs();
   if (state.phase === "play" && state.view && state.game.id === "tug") stage.style.setProperty("--pull", state.view.pull);
 }
@@ -248,6 +261,10 @@ function react() {
   }
   if (state.game.id === "chairs" && v.stage === "sit" && old.stage !== "sit") sounds.go();
   if (state.game.id === "copycat" && v.now && v.shown !== old.shown) tone(260 + v.shown * 70, { length: 0.3, type: "triangle", volume: 0.2 });
+  if (state.game.id === "lights" && v.green !== old.green) (v.green ? sounds.go : sounds.trap)();
+  if (state.game.id === "snatch" && v.item && v.item.n !== old.item?.n) sounds.blip();
+  if (state.game.id === "dodge" && v.out.length > old.out.length) noise({ length: 0.4, volume: 0.7, cutoff: 500 });
+  if (["cards", "rps"].includes(state.game.id) && v.stage !== old.stage) sounds.reveal();
   if (state.game.id === "house" && v.beat !== old.beat) sounds.blip();
   if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();
   if (state.game.id === "bomb" && v.out.length > old.out.length) sounds.boom();
