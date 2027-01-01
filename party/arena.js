@@ -15,9 +15,9 @@ module.exports = (byPlace) => {
   const lasted = (d, ctx) => byPlace(ctx.ids.map((id) => [id, -(d.out[id] ?? 1e9)]));
   const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
-  function arena({ mode, seconds, ready = START, setup = () => {}, step, finish, frame = () => ({}), push = 1, wall = true, speed = () => 1, drive = true, ...about }) {
+  function arena({ mode, seconds, ready = START, setup = () => {}, step, finish, frame = () => ({}), push = 1, wall = true, speed = () => 1, drive = true, solid = true, press = null, button = "Dash!", pad = true, ...about }) {
     return {
-      ...about, kind: "arena", isNew: 4, lively: true, revealMs: 6000,
+      kind: "arena", isNew: 4, lively: true, revealMs: 6000, ...about,
       start(ctx) {
         const d = { p: {}, out: {}, order: ctx.ids, last: 0 };
         ctx.shuffle(ctx.ids).forEach((id, i) => {
@@ -40,11 +40,13 @@ module.exports = (byPlace) => {
         ctx.stage(seconds, () => ctx.end());
         return d;
       },
-      view: (d, id, ctx) => ({ mode, out: Object.keys(d.out), order: d.order, role: about.role ? about.role(d, id) : null, paint: id ? null : d.paint || null, at: ctx.elapsed() }),
+      view: (d, id, ctx) => ({ mode, button, pad, out: Object.keys(d.out), order: d.order, role: about.role ? about.role(d, id) : null, paint: id ? null : d.paint || null, at: ctx.elapsed() }),
       input(d, id, msg, ctx) {
         const p = d.p[id];
         if (id in d.out || !msg) return;
-        if (msg === "dash") {
+        if (msg === "dash" && press) {
+          if (ctx.elapsed() > ready) press(d, id, ctx.elapsed(), ctx);
+        } else if (msg === "dash") {
           const now = ctx.elapsed();
           const size = Math.hypot(p.dx, p.dy);
           if (now < ready || now < p.dash || size < 0.2) return;
@@ -70,12 +72,14 @@ module.exports = (byPlace) => {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (wall) {
-          if (p.x < R || p.x > W - R) p.vx *= -0.6;
-          if (p.y < R || p.y > H - R) p.vy *= -0.6;
-          p.x = clamp(p.x, R, W - R);
-          p.y = clamp(p.y, R, H - R);
+          const r = p.r || R;
+          if (p.x < r || p.x > W - r) p.vx *= -0.6;
+          if (p.y < r || p.y > H - r) p.vy *= -0.6;
+          p.x = clamp(p.x, r, W - r);
+          p.y = clamp(p.y, r, H - r);
         }
       }
+      if (!solid) return;
       live.forEach((a, i) => live.slice(i + 1).forEach((b) => {
         const [p, q] = [d.p[a], d.p[b]];
         const dx = q.x - p.x || 0.01;
@@ -258,5 +262,155 @@ module.exports = (byPlace) => {
     finish: (d, ctx) => ({ points: lasted(d, ctx), reveal: { title: "rides alone.", lines: Object.fromEntries(ctx.ids.map((id) => [id, id in d.out ? `crashed after ${sec(d.out[id])}` : "never crashed"])) } }),
   });
 
-  return { sumo, crown, paint, zombie, bikes };
+  const hearts = (lives) => Object.fromEntries(Object.entries(lives).map(([id, n]) => [id, "❤️".repeat(Math.max(0, n))]));
+  // Knocked out later is better. Anyone left is ranked by lives.
+  const livesLeft = (d, ctx) => byPlace(ctx.ids.map((id) => [id, id in d.out ? -d.out[id] : -1e9 * d.lives[id]]));
+  const loseLife = (d, id, now, ctx, stat) => {
+    ctx.stat(id, stat);
+    if (--d.lives[id] <= 0) knockOut(d, id, now, ctx);
+  };
+  const livesLine = (d, id) => (id in d.out ? `out after ${sec(d.out[id])}` : `${d.lives[id]} ${d.lives[id] === 1 ? "life" : "lives"} left`);
+
+  const BLAST = 17;
+  const FUSE = 1700;
+  const bombs = arena({
+    mode: "bombs", name: "Bomb Squad", color: "#ffb35c", seconds: 45, isNew: 5, button: "Drop bomb!",
+    rule: "Your phone is a joystick. Drop bombs next to people and run. Three lives each.",
+    setup(d, ctx) {
+      d.lives = Object.fromEntries(ctx.ids.map((id) => [id, 3]));
+      d.bombs = [];
+      d.blasts = [];
+      d.n = 0;
+      d.rain = 18000;
+      ctx.ids.forEach((id, i) => {
+        const angle = (i / ctx.ids.length) * Math.PI * 2;
+        Object.assign(d.p[id], { x: W / 2 + Math.cos(angle) * 60, y: H / 2 + Math.sin(angle) * 34 });
+      });
+    },
+    press(d, id, now) {
+      const p = d.p[id];
+      if (now < p.dash) return;
+      p.dash = now + 1300;
+      d.bombs.push({ n: ++d.n, x: p.x, y: p.y, at: now + FUSE });
+    },
+    step(d, dt, now, ctx) {
+      if (now > d.rain) { // later on, bombs fall from the sky too
+        d.rain = now + Math.max(350, 1300 - (now - 18000) / 25);
+        d.bombs.push({ n: ++d.n, x: 8 + ctx.rand() * (W - 16), y: 8 + ctx.rand() * (H - 16), at: now + FUSE });
+      }
+      d.blasts = d.blasts.filter((b) => now - b.at < 350);
+      for (const bomb of d.bombs.filter((b) => b.at <= now)) {
+        d.blasts.push({ n: bomb.n, x: bomb.x, y: bomb.y, at: now });
+        for (const id of ctx.ids.filter((x) => !(x in d.out))) {
+          const p = d.p[id];
+          const gap = Math.hypot(p.x - bomb.x, p.y - bomb.y) || 0.1;
+          if (gap > BLAST + 3 || now < (p.safe || 0)) continue;
+          p.safe = now + 1500;
+          p.vx += ((p.x - bomb.x) / gap) * 90;
+          p.vy += ((p.y - bomb.y) / gap) * 90;
+          loseLife(d, id, now, ctx, "bombed");
+        }
+      }
+      d.bombs = d.bombs.filter((b) => b.at > now);
+    },
+    frame: (d, now) => ({ bombs: d.bombs.map((b) => [b.x, b.y, b.at - now]), blasts: d.blasts.map((b) => [b.n, b.x, b.y, (now - b.at) / 350]), blink: Object.keys(d.p).filter((id) => now < (d.p[id].safe || 0)), score: hearts(d.lives) }),
+    finish: (d, ctx) => ({ points: livesLeft(d, ctx), reveal: { title: "walks away from it.", lines: Object.fromEntries(ctx.ids.map((id) => [id, livesLine(d, id)])) } }),
+  });
+
+  const ice = arena({
+    mode: "ice", name: "Thin Ice", color: "#a8e4f2", seconds: 45, isNew: 5, button: "Leap!",
+    rule: "Your phone is a joystick. The ice breaks behind you. Leap over the holes. Last one dry wins.",
+    setup(d) { d.ice = Array(COLS * ROWS).fill(0); }, // 0 solid, a time = when it breaks, -1 gone
+    speed: () => 0.62,
+    step(d, dt, now, ctx) {
+      d.ice.forEach((at, cell) => { if (at > 0 && at <= now) d.ice[cell] = -1; });
+      for (const id of ctx.ids.filter((x) => !(x in d.out))) {
+        const p = d.p[id];
+        const cell = Math.min(ROWS - 1, Math.floor(p.y / CELL)) * COLS + Math.min(COLS - 1, Math.floor(p.x / CELL));
+        if (d.ice[cell] === 0) d.ice[cell] = now + 650;
+        if (d.ice[cell] !== -1) p.wet = 0;
+        else {
+          p.wet = (p.wet || 0) + dt * 1000;
+          if (p.wet > 200 && Object.keys(d.out).length < ctx.ids.length - 1) { ctx.stat(id, "soaked"); knockOut(d, id, now, ctx); }
+        }
+      }
+      // Near the end the ice breaks on its own.
+      if (now > 20000) for (let i = 0; i < 2; i++) { const cell = Math.floor(ctx.rand() * d.ice.length); if (d.ice[cell] === 0) d.ice[cell] = now + 650; }
+    },
+    frame: (d) => ({ ice: d.ice.map((at) => (at === 0 ? 0 : at < 0 ? 2 : 1)).join("") }),
+    finish: (d, ctx) => ({ points: lasted(d, ctx), reveal: { title: "stays dry.", lines: Object.fromEntries(ctx.ids.map((id) => [id, id in d.out ? `splash after ${sec(d.out[id])}` : "still dry"])) } }),
+  });
+
+  const SNACKS = ["🍕", "🍩", "🍔", "🍟", "🌮", "🍓", "🧁", "🍤"];
+  const SMALL = 4;
+  const eater = arena({
+    mode: "eater", name: "Big Eater", color: "#ffc4d6", seconds: 32, isNew: 5, solid: false,
+    rule: "Your phone is a joystick. Eat snacks to grow. Then eat anyone smaller than you.",
+    setup(d, ctx) {
+      d.snacks = [];
+      for (const id of ctx.ids) d.p[id].r = SMALL;
+    },
+    speed: (d, id) => clamp(1.15 - (d.p[id].r - SMALL) * 0.045, 0.6, 1.15),
+    step(d, dt, now, ctx) {
+      while (d.snacks.length < 16) d.snacks.push([5 + ctx.rand() * (W - 10), 5 + ctx.rand() * (H - 10), ctx.pick(SNACKS)]);
+      for (const id of ctx.ids) {
+        const p = d.p[id];
+        d.snacks = d.snacks.filter(([x, y]) => {
+          if (Math.hypot(p.x - x, p.y - y) > p.r + 2) return true;
+          p.r = Math.min(20, p.r + 0.22);
+          return false;
+        });
+        for (const other of ctx.ids) {
+          const q = d.p[other];
+          if (other === id || p.r < q.r * 1.12 || now < (q.safe || 0) || Math.hypot(p.x - q.x, p.y - q.y) > p.r) continue;
+          p.r = Math.min(20, p.r + q.r * 0.3);
+          Object.assign(q, { r: SMALL, x: 10 + ctx.rand() * (W - 20), y: 10 + ctx.rand() * (H - 20), vx: 0, vy: 0, safe: now + 1500 });
+          ctx.stat(other, "eaten");
+        }
+      }
+    },
+    frame: (d, now) => ({ snacks: d.snacks, size: Object.fromEntries(Object.entries(d.p).map(([id, p]) => [id, p.r])), blink: Object.keys(d.p).filter((id) => now < (d.p[id].safe || 0)) }),
+    finish: (d, ctx) => ({ points: byPlace(ctx.ids.map((id) => [id, -d.p[id].r])), reveal: { title: "is absolutely stuffed.", lines: Object.fromEntries(ctx.ids.map((id) => [id, `${Math.round(d.p[id].r * 10)} kilos`])) } }),
+  });
+
+  const AIR = 650; // how long a jump lasts
+  const jump = arena({
+    mode: "jump", name: "Jump!", color: "#c9f27b", seconds: 50, isNew: 5, drive: false, pad: false, button: "JUMP!",
+    rule: "Watch the TV. Jump when the bar reaches you. It gets faster. Three lives each.",
+    setup(d, ctx) {
+      d.lives = Object.fromEntries(ctx.ids.map((id) => [id, 3]));
+      d.bar = 0;
+      d.way = 1;
+      d.turn = 11000;
+      d.jumps = Object.fromEntries(ctx.ids.map((id) => [id, -1e9]));
+      ctx.ids.forEach((id, i) => {
+        const angle = ((i + 0.5) / ctx.ids.length) * Math.PI * 2;
+        Object.assign(d.p[id], { x: W / 2 + Math.cos(angle) * 31, y: H / 2 + Math.sin(angle) * 31, angle });
+      });
+    },
+    press(d, id, now) { if (now - d.jumps[id] > AIR + 80) d.jumps[id] = now; },
+    step(d, dt, now, ctx) {
+      if (now > d.turn) { d.way *= -1; d.turn = now + 4000 + ctx.rand() * 5000; }
+      const moved = d.way * (1.5 + (now / 1000) * 0.06) * dt;
+      const arms = now > 20000 ? [0, Math.PI] : [0];
+      for (const id of ctx.ids.filter((x) => !(x in d.out))) {
+        for (const arm of arms) {
+          let gap = d.p[id].angle - (d.bar + arm);
+          gap = Math.atan2(Math.sin(gap), Math.cos(gap));
+          if (Math.sign(gap) !== Math.sign(moved) || Math.abs(gap) > Math.abs(moved)) continue;
+          ctx.after(120, () => { // a moment's grace, for taps still on their way
+            const since = now - d.jumps[id];
+            if ((since < AIR && since > -120) || id in d.out) return;
+            d.p[id].safe = now + 700;
+            loseLife(d, id, now, ctx, "tripped");
+          });
+        }
+      }
+      d.bar += moved;
+    },
+    frame: (d, now) => ({ bar: d.bar, double: now > 20000, soon: now > 18000, air: Object.fromEntries(Object.entries(d.jumps).map(([id, at]) => [id, now - at < AIR ? Math.sin(((now - at) / AIR) * Math.PI) : 0])), blink: Object.keys(d.p).filter((id) => now < (d.p[id].safe || 0)), score: hearts(d.lives) }),
+    finish: (d, ctx) => ({ points: livesLeft(d, ctx), reveal: { title: "never comes down.", lines: Object.fromEntries(ctx.ids.map((id) => [id, livesLine(d, id)])) } }),
+  });
+
+  return { sumo, crown, paint, zombie, bikes, bombs, ice, eater, jump };
 };

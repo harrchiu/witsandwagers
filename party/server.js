@@ -239,6 +239,9 @@ function abandonRound() {
 }
 
 const AWARDS = {
+  bombed: ["Blast Magnet", (n) => `blown up ${times(n)}`],
+  eaten: ["Light Snack", (n) => `eaten ${times(n)}`],
+  tripped: ["Two Left Feet", (n) => `tripped ${times(n)}`],
   shoved: ["Lightweight", (n) => `shoved off the ring ${times(n)}`],
   bitten: ["Brains for Dinner", (n) => `bitten ${times(n)}`],
   crashed: ["License Revoked", (n) => `crashed ${times(n)}`],

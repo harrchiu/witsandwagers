@@ -21,6 +21,7 @@ const PAINTS = ["#e0301e", "#1f5fe0", "#12924b", "#f08c00", "#8a2be2", "#d6248a"
 const colorOf = (id) => PAINTS[state.playing.indexOf(id) % PAINTS.length];
 
 const play = {
+  quick: (v) => `<h1 class="huge">${v.stage === "wait" ? "Get ready…" : esc(v.say)}</h1>${scoreList(v.scores)}`,
   arena: () => `<canvas id="arena" width="1600" height="900"></canvas>`,
   missing: (v) => `<h1>${{ look: "Remember these", dark: "Lights out…", find: "What's gone?", answer: `It was the ${v.gone}` }[v.stage]}</h1>${v.stage === "answer" ? scoreList(v.scores) : `<div class="things">${v.items.map((x) => `<span>${x}</span>`).join("") || "&nbsp;"}</div><p class="say">${v.lap} of ${v.laps}</p>`}`,
   climb: (v) => lanes(v, "wall"),
@@ -245,6 +246,8 @@ function moveBombs() {
 // ---------- Joystick games ----------
 
 let arenaNow = null; // the latest positions from the server
+let barAt = 0; // the spinning bar in Jump!
+let lastBlast = 0;
 let drawn = {}; // where each player is on screen, easing towards the latest
 let floor = null; // paint and trails, which stay put
 socket.on("arena", (data) => {
@@ -253,6 +256,9 @@ socket.on("arena", (data) => {
     return;
   }
   arenaNow = data;
+  const newest = Math.max(0, ...(data.blasts || []).map((b) => b[0]));
+  if (newest > lastBlast) noise({ length: 0.45, volume: 0.7, cutoff: 500 });
+  lastBlast = data.blasts ? Math.max(newest, lastBlast) : 0;
   if (!floor || !state || floor.round !== `${state.round} ${state.game?.id}`) return;
   for (const [cell, who] of data.fresh || []) paintCell(cell, who);
   if (data.mode === "bikes") {
@@ -368,11 +374,41 @@ function drawArena() {
     ink.fill();
     ink.stroke();
   }
+  if (arenaNow.ice) {
+    ink.fillStyle = "#15577a";
+    ink.fillRect(0, 0, 1600, 900);
+    [...arenaNow.ice].forEach((c, cell) => {
+      if (c === "2") return;
+      ink.fillStyle = c === "1" ? "#8fc7dd" : "#f2fcff";
+      ink.fillRect((cell % 32) * 50 + 1, Math.floor(cell / 32) * 50 + 1, 48, 48);
+    });
+  }
   ink.drawImage(floor.canvas, 0, 0);
+  if (arenaNow.mode === "jump") {
+    ink.fillStyle = "#fff6e0";
+    ink.beginPath(); ink.arc(800, 450, 415, 0, 7); ink.fill();
+    ink.lineWidth = 34;
+    ink.lineCap = "round";
+    ink.strokeStyle = "#e0301e";
+    const arm = (angle) => { ink.beginPath(); ink.moveTo(800, 450); ink.lineTo(800 + Math.cos(angle) * 405, 450 + Math.sin(angle) * 405); ink.stroke(); };
+    barAt = Math.abs(arenaNow.bar - barAt) > 1 ? arenaNow.bar : barAt + (arenaNow.bar - barAt) * 0.5;
+    arm(barAt);
+    if (arenaNow.soon && !arenaNow.double) ink.globalAlpha = 0.25; // a warning before the second arm
+    if (arenaNow.soon) arm(barAt + Math.PI);
+    ink.globalAlpha = 1;
+  }
   ink.textAlign = "center";
   ink.textBaseline = "middle";
   if (arenaNow.mode === "crown" && !arenaNow.holder) { ink.font = "80px sans-serif"; ink.fillStyle = "#000"; ink.fillText("👑", 800, 450); }
-  for (const [id, x, y, out] of arenaNow.p) {
+  ink.fillStyle = "#000";
+  ink.font = "44px sans-serif";
+  for (const [x, y, icon] of arenaNow.snacks || []) ink.fillText(icon, x * 10, y * 10);
+  for (const [x, y, left] of arenaNow.bombs || []) {
+    ink.font = `${70 + Math.sin(left / (left < 600 ? 30 : 90)) * 10}px sans-serif`;
+    ink.fillText("💣", x * 10, y * 10);
+  }
+  const players = arenaNow.size ? [...arenaNow.p].sort((a, b) => arenaNow.size[a[0]] - arenaNow.size[b[0]]) : arenaNow.p;
+  for (const [id, x, y, out] of players) {
     const at = (drawn[id] ??= { x, y, gone: 0 });
     at.x += (x - at.x) * 0.45;
     at.y += (y - at.y) * 0.45;
@@ -383,7 +419,15 @@ function drawArena() {
     ink.translate(at.x * 10, at.y * 10);
     ink.scale(1 - at.gone, 1 - at.gone);
     ink.rotate(at.gone * 6);
-    const size = arenaNow.mode === "bikes" ? 34 : 50;
+    const size = arenaNow.size ? arenaNow.size[id] * 10 : arenaNow.mode === "bikes" ? 34 : arenaNow.ice ? 38 : 50;
+    if (arenaNow.blink?.includes(id)) ink.globalAlpha = 0.45 + 0.4 * Math.sin(performance.now() / 50);
+    const air = arenaNow.air?.[id] || 0;
+    if (air) {
+      ink.fillStyle = "#16131f40";
+      ink.beginPath(); ink.ellipse(0, 20, 44, 20, 0, 0, 7); ink.fill();
+      ink.translate(0, -air * 90);
+      ink.scale(1 + air * 0.25, 1 + air * 0.25);
+    }
     ink.beginPath();
     ink.arc(0, 0, size, 0, 7);
     ink.fillStyle = zombie ? "#3f7a1f" : "#fff";
@@ -408,6 +452,14 @@ function drawArena() {
     ink.fillStyle = "#fff6e0";
     ink.fillText(label, tagX, tagY + 20);
     ink.restore();
+  }
+  for (const [, x, y, age] of arenaNow.blasts || []) {
+    ink.globalAlpha = 1 - age;
+    ink.fillStyle = "#ff5a1f";
+    ink.beginPath(); ink.arc(x * 10, y * 10, 200 * Math.min(1, 0.4 + age * 2), 0, 7); ink.fill();
+    ink.fillStyle = "#ffe27a";
+    ink.beginPath(); ink.arc(x * 10, y * 10, 110 * Math.min(1, 0.4 + age * 2), 0, 7); ink.fill();
+    ink.globalAlpha = 1;
   }
 }
 

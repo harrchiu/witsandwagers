@@ -302,3 +302,11 @@ button.on, .phone .two .on { background: var(--ink); color: var(--paper); }
 .race:has(li:nth-child(10)) li { font-size: 1em; }
 .rows:has(li:nth-child(15)) li, .live:has(li:nth-child(15)) li { flex-basis: 28vw; }
 .rows:has(li:nth-child(15)) { font-size: .95em; }
+
+/* ---------- Quick Quick! ---------- */
+.nine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nine button { font-size: 52px; min-height: 17vh; padding: 0; }
+.nine .empty { opacity: .2; }
+.phone[data-phase="play"] .slab.pull:has(+ *) { flex: 1; }
+.pad[hidden] { display: none; }
+.pad[hidden] + .dash { flex: 1; min-height: 60vh; font-size: 56px; }

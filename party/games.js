@@ -405,7 +405,7 @@ const games = {
   },
 };
 
-Object.assign(games, require("./moregames")(byPlace), require("./arena")(byPlace));
+Object.assign(games, require("./moregames")(byPlace), require("./arena")(byPlace), require("./micro")(byPlace));
 
 // Benched: too much thinking or scheming for this crowd. Delete a name to bring that game back.
 for (const id of ["sums", "lowhigh", "house", "copycat", "capitals", "steal", "backstab", "pot", "lone"]) games[id].benched = true;

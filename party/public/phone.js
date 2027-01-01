@@ -52,7 +52,10 @@ const FALL_MS = 1500;
 
 const play = {
   arena: (v) => (v.out.includes(state.you) ? `<h1>You're out!</h1>${note("Boo whoever did it.")}`
-    : `<div class="pad ${v.role || ""}" style="--mine:${PAINTS[state.playing.indexOf(state.you) % PAINTS.length]}"><div class="knob">${v.role === "zombie" ? "🧟" : me().face}</div><p>${v.role === "zombie" ? "BRAINS! Catch them." : v.role === "human" ? "Run!" : "Drag to move"}</p></div>${v.mode === "bikes" ? "" : `<button class="slab dash" data-now='"dash"'>Dash!</button>`}`),
+    : `${v.pad ? "" : `<h1>Watch the TV</h1>`}<div class="pad ${v.role || ""}" ${v.pad ? "" : "hidden"} style="--mine:${PAINTS[state.playing.indexOf(state.you) % PAINTS.length]}"><div class="knob">${v.role === "zombie" ? "🧟" : me().face}</div><p>${v.role === "zombie" ? "BRAINS! Catch them." : v.role === "human" ? "Run!" : "Drag to move"}</p></div>${v.mode === "bikes" ? "" : `<button class="slab dash" data-now='"dash"'>${v.button}</button>`}`),
+  quick: (v) => (v.stage === "wait" ? `<h1 class="huge">${v.mine === true ? "✅" : v.mine === false ? "❌" : "👀"}</h1>`
+    : v.mine !== null ? `<h1 class="huge">${v.mine ? "✅" : "❌"}</h1>${note(v.mine ? "Done!" : "Nope!")}`
+      : `<h1>${esc(v.say)}</h1>${v.tiles ? `<div class="nine">${v.tiles.map((t, i) => now([v.n, i], t, t ? "" : "empty", !t)).join("")}</div>` : `<button class="slab pull" data-now="${esc(JSON.stringify([v.n, 0]))}">${v.big}</button>`}`),
   missing: (v) => (v.stage === "answer" ? `<h1 class="huge">${v.gone}</h1>${note(v.mine === v.gone ? "You got it!" : "That's the one that went.")}`
     : v.mine ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}`
     : v.stage === "find" ? `<h1>What's gone?</h1><div class="answers two-by-two thing-picks">${v.options.map((x) => now(x, x)).join("")}</div>` : `<h1>Watch the TV</h1>`),
