@@ -10,7 +10,21 @@ const BOTTLE = `<svg class="bottle" viewBox="0 0 120 300" aria-hidden="true">
   <path d="M45 44h30v62c0 20 29 28 29 62v112c0 9-5 14-14 14H30c-9 0-14-5-14-14V168c0-34 29-42 29-62z" fill="#1f7a4c"/>
   <path d="M16 186h88v62H16z" fill="#fff6e0"/><path d="M60 196l6 13 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z" fill="#16131f"/></svg>`;
 
+const scoreList = (scores, total) => `<ol class="live">${Object.keys(scores).sort((a, b) => scores[b] - scores[a]).map((id) => `<li>${tag(id)}<strong>${scores[id]}${total ? ` / ${total}` : ""}</strong></li>`).join("")}</ol>`;
+const dotScene = (scene) => `<svg class="scene" viewBox="0 0 900 500">${scene.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${p.size * 0.46}"/>`).join("")}</svg>`;
+
 const play = {
+  sprint: (v) => `<h1>${state.game.id === "whack" ? "Smack them!" : "Go, go, go!"}</h1>${v.last ? `<p class="say">${name(v.last.by)} smacked ${name(v.last.victim)}</p>` : ""}${scoreList(v.scores)}`,
+  sums: (v) => `<h1>${v.done.length ? `${name(v.done[0])} is done! 10 seconds!` : "First to 20"}</h1>${scoreList(v.scores, v.total)}`,
+  lowhigh: (v) => `<h1>Lowest to highest</h1>${scoreList(v.scores)}`,
+  number: (v) => (v.scene ? dotScene(v.scene)
+    : v.now ? `<div class="house"><span>🏠</span><div class="walkers ${v.now > 0 ? "in" : "out"}" data-beat="${v.beat}">${"🚶".repeat(Math.abs(v.now))}</div></div><h1>${Math.abs(v.now)} ${v.now > 0 ? "in" : "out"}</h1>`
+    : v.stage === "guess" ? `<h1 class="huge">${v.question}</h1>` : `<h1 class="huge">Ready…</h1>`),
+  backstab: () => `<h1 class="huge">🗡️ or 🛡️</h1><p class="say">Stab someone, or wait for them to stab you.</p>`,
+  pot: (v) => `<p class="say">In the pot</p><h1 class="huge">${v.size}</h1><p class="say">Take too much between you, and the greediest get nothing.</p>`,
+  mines: (v) => `<div class="blast">${v.stage === "plant" ? "💣" : "👣"}</div><h1>${v.stage === "plant" ? "Hide your mines." : "Now take a step."}</h1><p class="say">${v.stage === "plant" ? `${v.each} each, on your phone. No peeking.` : "Somebody is about to regret this."}</p>`,
+  copycat: (v) => (v.stage === "watch" ? `<div class="word">${v.now || "&nbsp;"}</div><p class="say">${v.shown} of ${v.length}</p>` : `<h1 class="huge">Tap it back!</h1>`),
+  chairs: (v) => `<h1 class="huge">${{ music: "🎵 Keep moving 🎵", sit: "SIT!", gone: "Ouch." }[v.stage]}</h1><div class="tags">${state.playing.map((id) => `<span class="${v.inside.includes(id) ? "" : "gone"}">${tag(id, Object.values(v.seats).includes(id) ? " 🪑" : "")}</span>`).join("")}</div>`,
   brawl: (v) => `<div class="brawl"><div class="board" style="--n:${v.size}">${Array.from({ length: v.size ** 2 }, (_, i) => `<i class="${(i + Math.floor(i / v.size)) % 2 ? "dark" : ""}"></i>`).join("")}
     <div id="gems"></div>${Object.keys(v.pos).map((id) => `<div class="token" data-token="${id}">${face(id)}<b>${name(id)}</b></div>`).join("")}</div>
     <div class="brawl-side"><p class="say">Right now you're all</p><h1 id="piece"></h1><p class="say" id="hit"></p><ul id="brawl-scores"></ul></div></div>`,
@@ -45,6 +59,11 @@ const rows = (items) => `<ol class="rows">${items.map(([id, text, good], i) =>
 const byGain = (ids) => [...ids].sort((a, b) => person(b).gain - person(a).gain);
 
 const reveal = {
+  shared(r) {
+    const order = byGain(Object.keys(r.lines));
+    const title = /^[a-z]/.test(r.title) ? (person(order[0]).gain ? `${name(order[0])} ${esc(r.title)}` : "Nobody gets a thing.") : esc(r.title);
+    return `<h1>${title}</h1>${r.note ? `<p class="say">${r.note}</p>` : ""}${rows(order.map((id, i) => [id, esc(r.lines[id]), i === 0 && person(id).gain > 0]))}`;
+  },
   brawl(r) {
     const order = [...state.playing].sort((a, b) => r.points[b] - r.points[a]);
     return `<h1>${r.points[order[0]] ? `${name(order[0])} rules the board.` : "Nobody moved?"}</h1>${rows(order.map((id, i) => [id, `${r.points[id]} on the board, ${r.hits[id]} captured`, i === 0]))}`;
@@ -151,8 +170,8 @@ function render() {
   if (phase === "lobby") return lobby();
   if (phase === "pick") return pickScreen();
   if (phase === "intro") return introScreen();
-  if (phase === "play") return state.view ? play[state.game.id](state.view) : "";
-  if (phase === "reveal") return reveal[state.game.id](state.reveal);
+  if (phase === "play") return state.view ? play[state.game.kind || state.game.id](state.view) : "";
+  if (phase === "reveal") return (reveal[state.game.id] || reveal.shared)(state.reveal);
   if (phase === "board") return board();
   if (phase === "final") return finalScreen();
   if (phase === "midnight") return midnightScreen();
@@ -214,7 +233,7 @@ function react() {
     if (state.phase === "final" && was.phase !== "midnight") { sounds.fanfare(); confetti(); }
     if (state.phase === "reveal") {
       if (state.game.id === "pop" && state.reveal.popped) { sounds.pop(); burst(innerWidth / 2, innerHeight / 2, { color: "#fff6e0", count: 160, power: 15 }); }
-      else if (state.game.id === "bomb") sounds.boom();
+      else if (state.game.id === "bomb" || state.reveal.boom) sounds.boom();
       else sounds.reveal();
     }
     return;
@@ -227,6 +246,9 @@ function react() {
     else if (String(v.gems) !== String(old.gems)) sounds.blip();
     if (v.piece !== old.piece) sounds.intro();
   }
+  if (state.game.id === "chairs" && v.stage === "sit" && old.stage !== "sit") sounds.go();
+  if (state.game.id === "copycat" && v.now && v.shown !== old.shown) tone(260 + v.shown * 70, { length: 0.3, type: "triangle", volume: 0.2 });
+  if (state.game.id === "house" && v.beat !== old.beat) sounds.blip();
   if (state.game.id === "draw" && v.word !== old.word) (v.word === "GO" ? sounds.go : sounds.trap)();
   if (state.game.id === "bomb" && v.out.length > old.out.length) sounds.boom();
   else if (state.game.id === "bomb" && String(v.holders) !== String(old.holders)) sounds.pass();
@@ -239,6 +261,9 @@ function onTick(left) {
 }
 
 let nextBombTick = 0;
+let nextNote = 0;
+const TUNE = [392, 494, 587, 494, 440, 523, 659, 523];
+let noteAt = 0;
 let lastMidnight = null;
 let nextFirework = 0;
 function frame(now) {
@@ -254,6 +279,10 @@ function frame(now) {
   if (id === "stop" && state.view) {
     const t = Math.max(0, elapsed());
     live("stop").textContent = t < state.view.hideAt ? seconds(t) : "?.??";
+  }
+  if (id === "chairs" && state.view?.stage === "music" && now > nextNote) {
+    tone(TUNE[noteAt++ % TUNE.length], { length: 0.16, type: "triangle", volume: 0.25 });
+    nextNote = now + 170;
   }
   if (id === "bomb" && state.view && now > nextBombTick) {
     sounds.bombTick();

@@ -70,7 +70,7 @@ If someone switches phones, they join with the same name and the host taps "Let 
 
 # One More Round
 
-A second game in this repo: ten quick phone games, back to back. It uses the same install.
+A second game in this repo: 24 quick phone games, back to back. It uses the same install.
 
 1. Run `npm run party`.
 2. Open http://localhost:4000/tv on the TV, click "Turn on sound", then "Full screen".
@@ -78,7 +78,8 @@ A second game in this repo: ten quick phone games, back to back. It uses the sam
 
 It plays 7 rounds of about 30 seconds, then starts the next match by itself. Last place picks each game,
 later rounds are worth double and triple, and the champion makes a law for the next match.
-Board Brawl always opens the first match after a restart.
+Games nobody has seen tonight come up first. To choose the openers, use `ORDER=brawl,chairs npm run party`
+(names are in `party/games.js`, `party/moregames.js` and `party/brain.js`).
 Latecomers can join at any time. Two people can play, but The Faker and Most Likely To need three.
 
 At midnight on New Year's Eve, by the laptop's clock, the game stops between rounds and runs the countdown.

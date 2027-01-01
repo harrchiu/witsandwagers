@@ -26,7 +26,55 @@ const numbers = (from, to, mine) => `<div class="grid numbers">${Array.from({ le
   `<button data-do="send" data-value="${n}" class="${mine === n ? "on" : ""}" ${mine !== null ? "disabled" : ""}>${n}</button>`).join("")}</div>`;
 const note = (text) => `<p class="note">${text}</p>`;
 
+const INK = { red: "#d2231a", blue: "#1f4fd8", green: "#137a3a", orange: "#e07800" };
+const now = (msg, label, cls = "", off = false) => `<button data-now="${esc(JSON.stringify(msg))}" class="${cls}" ${off ? "disabled" : ""}>${label}</button>`;
+const sixteen = (cell) => `<div class="grid numbers">${Array.from({ length: 16 }, (_, i) => cell(i)).join("")}</div>`;
+
+let typed = "";
+let typedFor = "";
+function keypad(top, needsEnter) {
+  return `<div class="prompt">${top}</div><div class="typed">${typed || "&nbsp;"}</div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "⌫", 0, needsEnter ? "OK" : ""].map((k) =>
+    `<button data-key="${k}" class="${k === "" ? "blank" : ""}">${k}</button>`).join("")}</div>`;
+}
+function press(k) {
+  const v = state.view;
+  if (!v?.keypad || k === "") return;
+  if (k === "⌫") typed = typed.slice(0, -1);
+  else if (k === "OK") { if (typed) send(Number(typed)); return; }
+  else if (typed.length < (v.digits || 4)) typed += k;
+  // Sums check themselves once enough digits are in.
+  if (v.digits && typed.length === v.digits) { send({ n: v.n, value: Number(typed) }); typed = ""; }
+  draw();
+}
+
 const play = {
+  sums: (v) => (v.keypad ? keypad(`${esc(v.text)}`, false) + note(`${v.n + 1} of ${v.total}`) : `<h1>Done!</h1>${note("Gloat freely.")}`),
+  number: (v) => (v.mine !== null ? `<h1 class="huge">${v.mine}</h1>${note("Locked in.")}` : v.keypad ? keypad(v.question, true) : `<h1>Watch the TV</h1>`),
+  lowhigh: (v) => `<h1>${v.hidden ? "Lowest first!" : "Remember…"}</h1>${sixteen((i) => {
+    const c = v.cells.find((x) => x.cell === i);
+    return now({ key: v.key, cell: i }, c?.value ?? (c ? "?" : ""), c ? (c.tapped ? "on" : "") : "blank", !c || c.tapped);
+  })}${note(`${v.scores[state.you]} cleared`)}`,
+  sprint(v) {
+    if (v.holes) return `<h1>Smack them!</h1><div class="holes">${v.holes.map((who, i) => now({ tick: v.tick, i }, who === "bomb" ? "💣" : who ? `${person(who).face}<b>${who === state.you ? "YOU" : name(who)}</b>` : "", who ? "up" : "")).join("")}</div>${note(`You have ${v.scores[state.you]}.`)}`;
+    return `<div class="prompt ${v.layout}" ${v.q.ink ? `style="color:${INK[v.q.ink]}"` : ""}>${esc(v.q.text)}</div>
+      <div class="answers ${v.layout}">${v.q.options.map((o, i) => now({ n: v.n, i }, esc(o))).join("")}</div>${note(`${v.scores[state.you]} right`)}`;
+  },
+  backstab: (v) => `<h1>${v.mine ? (v.mine === "shield" ? "Shield up." : `Knife out for ${name(v.mine)}.`) : "Stab or shield?"}</h1>${v.mine ? note("Look innocent.") : `<button class="slab short" data-do="send" data-value='"shield"'>🛡️ Shield</button><div class="grid">${v.targets.map((id) => `<button data-do="send" data-value='"${id}"'>🗡️ ${face(id)}<b>${name(id)}</b></button>`).join("")}</div>`}`,
+  pot: (v) => `<h1>${v.mine ? `You took ${v.mine}.` : `The pot has ${v.size}. Take…`}</h1>${v.mine ? note("Hope nobody else was greedy.") : `<div class="answers two-by-two">${v.options.map((n) => `<button data-do="send" data-value="${n}">${n}</button>`).join("")}</div>`}`,
+  mines(v) {
+    const left = v.each - v.mines.length;
+    const title = v.stage === "plant" ? (left ? `Hide ${left === 1 ? "a mine" : `${left} mines`}` : "Hidden. Act casual.") : v.step === null ? "Take a step" : "Fingers crossed…";
+    return `<h1>${title}</h1>${sixteen((i) => now(i, v.mines.includes(i) ? "💣" : v.step === i ? "👣" : "", v.step === i ? "on" : "", v.mines.includes(i) || (v.stage === "plant" ? !left : v.step !== null)))}${note(v.stage === "walk" ? "Your own mines are marked." : "Where will people step?")}`;
+  },
+  copycat: (v) => (v.stage === "watch" ? `<h1>Watch the TV</h1>${note("Remember the order.")}`
+    : v.out ? `<h1>${v.typed === v.length ? "Perfect!" : "Wrong one!"}</h1>${note(`${v.typed} of ${v.length}`)}`
+    : `<h1>${v.typed + 1} of ${v.length}</h1><div class="answers two-by-two">${v.symbols.map((x) => now(x, x)).join("")}</div>`),
+  chairs(v) {
+    if (!v.inside.includes(state.you)) return `<h1>No chair for you.</h1>${note("You're out. Distract the others.")}`;
+    if (v.stage === "music") return `<h1>🎵 Wait for it… 🎵</h1>${note("Chairs appear here when the music stops.")}`;
+    if (Object.values(v.seats).includes(state.you)) return `<h1 class="huge">🪑</h1>${note("Safe. For now.")}`;
+    return `<h1>SIT!</h1>${sixteen((i) => now(i, v.chairs.includes(i) ? (v.seats[i] ? person(v.seats[i]).face : "🪑") : "", v.chairs.includes(i) ? "" : "blank", !v.chairs.includes(i) || i in v.seats))}`;
+  },
   brawl(v) {
     const at = (sq) => Object.keys(v.pos).find((id) => v.pos[id] === sq);
     return `<h1>${PIECE_ICONS[v.piece]} You're a ${v.piece}</h1><div class="board" style="--n:${v.size}">${Array.from({ length: v.size ** 2 }, (_, i) => {
@@ -69,7 +117,7 @@ function render() {
       `<button data-do="pick" data-value="${g.id}" style="background:${g.color}"><b>${esc(g.name)}</b><span>${esc(g.rule)}</span></button>`).join("")}</div>`;
   }
   if (state.phase === "intro") return `<h1 class="name">${esc(state.game.name)}</h1><p class="rule">${esc(state.game.rule)}</p>`;
-  if (state.phase === "play") return isIn() && state.view ? play[state.game.id](state.view) : `<h1>You're in from the next game</h1>`;
+  if (state.phase === "play") return isIn() && state.view ? play[state.game.kind || state.game.id](state.view) : `<h1>You're in from the next game</h1>`;
   if (state.phase === "reveal") {
     if (!isIn()) return `<h1>Eyes on the TV</h1>`;
     return `<div class="result"><div class="huge">${p.gain ? `+${p.gain}` : "0"}</div>${note(p.gain ? any(["Nice.", "Keep going.", "They noticed."]) : any(["Ouch.", "Shake it off.", "Blame the Wi-Fi."]))}</div>`;
@@ -95,6 +143,8 @@ const any = (lines) => lines[state.round % lines.length];
 
 function draw() {
   paint();
+  const question = `${state.round} ${state.phase} ${state.view?.n}`; // a new question clears the keypad
+  if (question !== typedFor) { typed = ""; typedFor = question; }
   const p = me();
   $("join").hidden = Boolean(p);
   $("bar").hidden = !p;
@@ -122,6 +172,12 @@ function react() {
   if (!was) return;
   if (state.phase === "play" && was.phase !== "play") { unsentTaps = 0; buzz(60); }
   const holding = (s) => s.phase === "play" && s.game.id === "bomb" && s.view?.holders.includes(s.you);
+  if (state.phase === "play" && was.phase === "play" && state.view?.wrong > was.view?.wrong) {
+    buzz(300);
+    const pause = state.game.kind === "sprint" ? 900 : 300;
+    stage.classList.add("frozen");
+    setTimeout(() => stage.classList.remove("frozen"), pause);
+  }
   const hit = state.phase === "play" && state.game.id === "brawl" && state.view?.last;
   if (hit && hit.victim === state.you && hit.n !== was.view?.last?.n) buzz([200, 50, 200]);
   if (holding(state) && !holding(was)) buzz([120, 60, 120]);
@@ -148,6 +204,13 @@ stage.addEventListener("pointerdown", (e) => {
   if (pass) return send(pass.dataset.pass);
   const square = e.target.closest("[data-square]");
   if (square) { buzz(15); return send(Number(square.dataset.square)); }
+  const keyButton = e.target.closest("[data-key]");
+  if (keyButton) { buzz(10); return press(keyButton.dataset.key); }
+  const quick = e.target.closest("[data-now]");
+  if (quick) {
+    if (!quick.disabled) { buzz(15); send(JSON.parse(quick.dataset.now)); }
+    return;
+  }
   const button = e.target.closest("[data-tap]");
   if (!button || state.phase !== "play") return;
   tap();

@@ -13,8 +13,8 @@ const ROUNDS = Number(process.env.ROUNDS) || 7;
 const SPEED = Number(process.env.SPEED) || 1; // above 1 shortens everything between games, for testing
 const MAX_PLAYERS = 20;
 const FACES = ["🦊", "🐸", "🐙", "🦄", "🐼", "🦖", "🐷", "🐵", "🦁", "🐧", "🦉", "🐝", "🦈", "🐢", "🦩", "🐻", "👽", "🤖", "👻", "🤡", "🍕", "🌵", "🍄", "🔥"];
-const SECONDS = { pick: 9, intro: 5.5, board: 5, final: 35, midnightAfter: 30 };
-const MIDNIGHT_HOLD_MS = 85000; // longer than any round, so midnight never lands in the middle of one
+const SECONDS = { pick: 7, intro: 4.5, board: 3.5, final: 30, midnightAfter: 30 };
+const MIDNIGHT_HOLD_MS = 105000; // longer than any round, so midnight never lands in the middle of one
 
 const app = express();
 const server = http.createServer(app);
@@ -91,6 +91,10 @@ function toLobby() {
   setPhase("lobby");
 }
 
+// ORDER=chairs,whack plays those games first. The names are the ones used in the code.
+const order = (process.env.ORDER || "").split(",").filter((id) => Object.hasOwn(games, id));
+const timesPlayed = {};
+
 function nextRound() {
   const here = online();
   if (here.length < 2) return toLobby();
@@ -99,10 +103,12 @@ function nextRound() {
   const allowed = Object.keys(games).filter((id) => here.length >= (games[id].min || 2));
   let fresh = allowed.filter((id) => !s.played.includes(id));
   if (!fresh.length) fresh = allowed.filter((id) => id !== s.played.at(-1));
-  const options = shuffle(fresh).slice(0, 3);
+  const opener = order.findIndex((id) => allowed.includes(id));
+  if (opener >= 0) return intro(order.splice(opener, 1)[0]);
+  // Games seen least tonight come first, starting with the newest ones.
+  const seen = (id) => timesPlayed[id] ?? (games[id].isNew ? -1 : 0);
+  const options = shuffle(fresh).sort((a, b) => seen(a) - seen(b)).slice(0, 3);
   // Round 1 is a surprise. After that, last place chooses.
-  // Board Brawl opens the first match of the night.
-  if (s.round === 1 && !s.opened) { s.opened = true; return intro("brawl"); }
   if (s.round === 1 || options.length === 1) return intro(options[0]);
   const low = Math.min(...here.map((p) => p.score));
   s.pick = { by: pick(here.filter((p) => p.score === low)).id, options };
@@ -110,6 +116,7 @@ function nextRound() {
 }
 
 function intro(id) {
+  timesPlayed[id] = (timesPlayed[id] || 0) + 1;
   s.game = id;
   s.played.push(id);
   setPhase("intro", SECONDS.intro, play);
@@ -126,6 +133,7 @@ function play() {
   const mine = round = { ids, timers, game, over: false };
   const ctx = mine.ctx = {
     ids, rand, pick, shuffle, draw,
+    name: (id) => byId(id)?.name ?? "someone",
     online: (id) => Boolean(byId(id)?.sockets.size),
     elapsed: () => Date.now() - started,
     after(ms, fn) {
@@ -177,6 +185,9 @@ function abandonRound() {
 }
 
 const AWARDS = {
+  stabs: ["Et Tu", (n) => `stabbed ${n === 1 ? "a friend" : `${n} friends`} in the back`],
+  whacked: ["Most Punchable Face", (n) => `got smacked ${times(n)}`],
+  greedy: ["Hand in the Cookie Jar", (n) => `caught with the pot ${times(n)}`],
   captures: ["Grandmaster of Violence", (n) => `captured ${n} ${n === 1 ? "person" : "people"} in Board Brawl`],
   steals: ["Biggest Snake", (n) => `stole ${times(n)}`],
   betrayed: ["Too Pure for This World", (n) => `betrayed ${times(n)}`],

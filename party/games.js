@@ -267,7 +267,7 @@ const games = {
       const order = ctx.shuffle(ctx.ids);
       const groups = [];
       while (order.length) groups.push(order.splice(0, order.length === 3 ? 3 : 2));
-      ctx.stage(20, () => ctx.end());
+      ctx.stage(15, () => ctx.end());
       return { groups, steal: {} };
     },
     view: (d, id) => ({
@@ -405,6 +405,8 @@ const games = {
   },
 };
 
-const meta = (id) => ({ id, name: games[id].name, rule: games[id].rule, color: games[id].color });
+Object.assign(games, require("./moregames")(byPlace));
+
+const meta = (id) => ({ id, name: games[id].name, rule: games[id].rule, color: games[id].color, kind: games[id].kind });
 
 module.exports = { legalMoves, games, meta, byPlace, popValue };
