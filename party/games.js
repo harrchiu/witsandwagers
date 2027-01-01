@@ -408,11 +408,11 @@ const games = {
 Object.assign(games, require("./moregames")(byPlace), require("./arena")(byPlace), require("./micro")(byPlace));
 
 // Benched: too much thinking or scheming for this crowd. Delete a name to bring that game back.
-for (const id of ["sums", "lowhigh", "house", "copycat", "capitals", "steal", "backstab", "pot", "lone"]) games[id].benched = true;
+for (const id of ["sums", "lowhigh", "house", "copycat", "capitals", "steal", "backstab", "pot", "lone", "movies"]) games[id].benched = true;
 // The grabby, physical ones come up first and most.
 for (const id of ["chairs", "climb", "whack", "lights", "bomb", "tug", "dodge", "snatch", "brawl", "draw"]) games[id].lively = true;
 // Thinking games that stay come up later, and never more than one at a time.
-for (const id of ["salad", "movies", "dots"]) games[id].brainy = true;
+for (const id of ["salad", "dots"]) games[id].brainy = true;
 
 const meta = (id) => ({ id, name: games[id].name, rule: games[id].rule, color: games[id].color, kind: games[id].kind });
 
